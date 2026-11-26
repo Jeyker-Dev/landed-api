@@ -67,3 +67,15 @@ testpaths = ["tests"]
 python_files = ["*_test.py"]
 asyncio_mode = "auto"
 ```
+
+## Integración continua
+
+`.github/workflows/ci.yml` corre en cada push a `main` y en cada pull request: `uv sync --locked`, `ruff format --check`, `ruff check`, `mypy` y `pytest`. Los tests de integración usan un servicio PostgreSQL 17 del runner, con `TEST_DATABASE_URL` apuntando a la base `app_test`.
+
+Para reproducirlo en local sin chocar con otra base en el puerto 5432:
+
+```bash
+docker run -d --rm --name landed-api-ci-db -e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app -p 127.0.0.1:55432:5432 postgres:17
+TEST_DATABASE_URL=postgresql+asyncpg://app:app@localhost:55432/app_test uv run pytest
+docker stop landed-api-ci-db
+```
