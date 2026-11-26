@@ -1,7 +1,7 @@
 [project]
-name = "app"
+name = "landed-api"
 version = "0.1.0"
-description = "Add your description here"
+description = "Landed API: remote job offers, applications and forwarded-email tracking"
 readme = "README.md"
 authors = [
     { name = "Jeyker-Dev", email = "mendozajeyker1178@gmail.com" }
@@ -61,3 +61,6 @@ files = ["src", "tests"]
 testpaths = ["tests"]
 python_files = ["*_test.py"]
 asyncio_mode = "auto"
+
+[tool.uv.build-backend]
+module-name = "app"

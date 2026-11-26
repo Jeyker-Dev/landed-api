@@ -20,7 +20,8 @@ docker compose exec api python scripts/create_user.py --email <email>
 
 ## Project rules
 
-- This repository is a template: never add business rules of a specific app.
+- This is the Landed backend. Product docs (vision, roadmap, design) and ADRs live in the `landed` app repository under `docs/` and in FunWork (project Landed, id 4); this repository's `docs/` covers the API only.
+- Every query filters by the authenticated user: one user's data is never visible to another.
 - Never use `float` for money; use `Decimal` and `NUMERIC`.
 - Never call `datetime.now()` in domain or services; use the injected `Clock`.
 - Never call `Base.metadata.create_all()` outside tests; every schema change is an Alembic migration.

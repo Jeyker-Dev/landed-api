@@ -1,10 +1,10 @@
-# Documentación de FastAPI Starter Kit
+# Documentación de Landed API
 
 ## Mapa
 
 | Archivo | Qué contiene |
 |---|---|
-| [00-vision.md](00-vision.md) | Qué es la plantilla, para quién, alcance y fuera de alcance |
+| [00-vision.md](00-vision.md) | Qué es la API de Landed y qué cubre |
 | [01-architecture.md](01-architecture.md) | Stack, estructura de carpetas, capas, convenciones y rutas |
 | [roadmap.md](roadmap.md) | Fases y referencias externas |
 | [areas/auth.md](areas/auth.md) | Endpoints, reglas y errores de autenticación y usuarios |
