@@ -20,7 +20,7 @@ docker compose exec api python scripts/create_user.py --email <email>
 
 ## Project rules
 
-- This is the Landed backend. Product docs (vision, roadmap, design) and ADRs live in the `landed` app repository under `docs/` and in FunWork (project Landed, id 4); this repository's `docs/` covers the API only.
+- This is the Landed backend. Product docs (vision, roadmap, design) and ADRs live in the app repository ([landed-app](https://github.com/Jeyker-Dev/landed-app), local folder `landed`) under `docs/` and in FunWork (project Landed, id 4); this repository's `docs/` covers the API only.
 - Every query filters by the authenticated user: one user's data is never visible to another.
 - Never use `float` for money; use `Decimal` and `NUMERIC`.
 - Never call `datetime.now()` in domain or services; use the injected `Clock`.

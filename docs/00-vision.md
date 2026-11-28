@@ -4,7 +4,7 @@
 
 `landed-api` es el backend de Landed: guarda el perfil y los filtros de cada usuario, las ofertas de trabajo remoto, las postulaciones y los emails que el usuario reenvía a su dirección de Landed. Incluye el worker `scheduler` que trae ofertas y procesa esos emails.
 
-La visión del producto, el roadmap y el diseño viven en el repositorio de la app: `landed/docs/` (ver `00-vision.md`, `01-architecture.md` y `roadmap.md`). Las tareas y los ADR del producto viven en FunWork (proyecto Landed, id 4).
+La visión del producto, el roadmap y el diseño viven en el repositorio de la app, [landed-app](https://github.com/Jeyker-Dev/landed-app) (carpeta local `landed`), en `docs/` (ver `00-vision.md`, `01-architecture.md` y `roadmap.md`). Las tareas y los ADR del producto viven en FunWork (proyecto Landed, id 4).
 
 ## Origen
 
