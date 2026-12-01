@@ -28,6 +28,21 @@ Decisión de base: [ADR-001](../decisions/ADR-001-postgresql-sqlalchemy-async.md
 | `revoked_at` | `TIMESTAMPTZ` | `NULL` mientras está activo |
 | `created_at` | `TIMESTAMPTZ` | UTC |
 
+### `inbound_emails`
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `id` | `UUID` | Clave primaria, generada por la aplicación |
+| `user_id` | `UUID` | FK a `users.id`, `ON DELETE CASCADE`, con índice |
+| `message_id` | `TEXT` | Cabecera `Message-ID` o SHA-256 del cuerpo crudo si falta; `UNIQUE(user_id, message_id)` |
+| `from_address` | `TEXT` | Dirección remitente extraída de `From` |
+| `subject` | `TEXT` | `NULL` si falta |
+| `body_text` | `TEXT` | Parte `text/plain` o HTML sin etiquetas si solo hay HTML |
+| `body_html` | `TEXT` | `NULL` si solo hay texto plano |
+| `sent_at` | `TIMESTAMPTZ` | Cabecera `Date` en UTC; `NULL` si falta o es inválida |
+| `received_at` | `TIMESTAMPTZ` | UTC (del `Clock` del servidor) |
+| `raw_size` | `INTEGER` | Tamaño en bytes del MIME recibido |
+
 ## Reglas
 
 - Una migración de Alembic por cambio de esquema, con un mensaje descriptivo (`alembic revision --autogenerate -m "create users"`), revisada a mano antes de aplicarla.

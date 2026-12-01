@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.db import Base
 
 INITIAL_REVISION = "2e215cbe92c7"
+INBOUND_LOCAL_PART_REVISION = "17b874e8517c"
 
 
 def _alembic_config(database_url: str) -> Config:
@@ -169,5 +170,70 @@ async def test_inbound_local_part_migration_backfills_existing_users_and_downgra
             assert not await conn.run_sync(_has_index_on, "users", "inbound_local_part")
             count = (await conn.execute(text("SELECT count(*) FROM users"))).scalar_one()
             assert count == 2
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.usefixtures("ensure_test_database")
+async def test_inbound_emails_migration_creates_and_drops_table(
+    test_database_url: str,
+) -> None:
+    cfg = _alembic_config(test_database_url)
+    await asyncio.to_thread(command.downgrade, cfg, "base")
+    await asyncio.to_thread(command.upgrade, cfg, INBOUND_LOCAL_PART_REVISION)
+
+    engine = create_async_engine(test_database_url)
+    try:
+        async with engine.connect() as conn:
+            tables_before = await conn.run_sync(_get_table_names)
+            assert "inbound_emails" not in tables_before
+
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+
+        async with engine.connect() as conn:
+            tables = await conn.run_sync(_get_table_names)
+            assert "inbound_emails" in tables
+
+            cols = await conn.run_sync(_get_columns, "inbound_emails")
+            assert set(cols) == {
+                "id",
+                "user_id",
+                "message_id",
+                "from_address",
+                "subject",
+                "body_text",
+                "body_html",
+                "sent_at",
+                "received_at",
+                "raw_size",
+            }
+            assert cols["user_id"]["nullable"] is False
+            assert cols["message_id"]["nullable"] is False
+            assert cols["from_address"]["nullable"] is False
+            assert cols["subject"]["nullable"] is True
+            assert cols["body_text"]["nullable"] is False
+            assert cols["body_html"]["nullable"] is True
+            assert cols["sent_at"]["nullable"] is True
+            assert cols["received_at"]["nullable"] is False
+            assert cols["raw_size"]["nullable"] is False
+            assert await conn.run_sync(_has_index_on, "inbound_emails", "user_id")
+
+            uniques = await conn.run_sync(
+                lambda c: inspect(c).get_unique_constraints("inbound_emails")
+            )
+            assert any(uc["column_names"] == ["user_id", "message_id"] for uc in uniques)
+
+            fks = await conn.run_sync(lambda c: inspect(c).get_foreign_keys("inbound_emails"))
+            assert len(fks) == 1
+            assert fks[0]["referred_table"] == "users"
+            assert fks[0]["referred_columns"] == ["id"]
+            assert fks[0]["constrained_columns"] == ["user_id"]
+            assert fks[0]["options"].get("ondelete") == "CASCADE"
+
+        await asyncio.to_thread(command.downgrade, cfg, INBOUND_LOCAL_PART_REVISION)
+
+        async with engine.connect() as conn:
+            tables_after = await conn.run_sync(_get_table_names)
+            assert "inbound_emails" not in tables_after
     finally:
         await engine.dispose()

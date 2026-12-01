@@ -44,6 +44,15 @@ src/app/
 │   ├── dependencies.py      get_current_user para proteger endpoints
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: /auth/token, /auth/refresh, /auth/logout
+├── inbound/
+│   ├── domain.py            InboundEmail, ParsedEmail, firma HMAC y parseo MIME puro
+│   ├── errors.py            InvalidWebhookSignature, InvalidEmailPayload
+│   ├── models.py            InboundEmailModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyInboundEmailRepository
+│   ├── service.py           InboundEmailService (recepción y deduplicación)
+│   ├── dependencies.py      get_inbound_email_service
+│   ├── schemas.py           Esquema HTTP 202
+│   └── api.py               Router: POST /inbound/email
 └── health/
     └── api.py               Router: GET /health
 scripts/
@@ -83,8 +92,9 @@ Reglas entre capas:
 | POST | `/auth/refresh` | No (usa el refresh token) | Rota el refresh token y devuelve un par nuevo |
 | POST | `/auth/logout` | No (usa el refresh token) | Revoca la sesión del refresh token |
 | GET | `/users/me` | Bearer | Devuelve el usuario autenticado |
+| POST | `/inbound/email` | Firma HMAC-SHA256 | Recibe correo entrante crudo del Worker y lo guarda por usuario |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md) y [areas/inbound-email.md](areas/inbound-email.md).
 
 ## Decisiones
 

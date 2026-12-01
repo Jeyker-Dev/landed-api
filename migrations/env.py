@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.auth.models import RefreshTokenModel
 from app.config import get_settings
 from app.db import Base
+from app.inbound.models import InboundEmailModel
 from app.users.models import UserModel
 
-_MODELS = (UserModel, RefreshTokenModel)
+_MODELS = (UserModel, RefreshTokenModel, InboundEmailModel)
 
 config = context.config
 
