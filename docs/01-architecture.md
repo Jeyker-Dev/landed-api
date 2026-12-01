@@ -25,6 +25,7 @@ src/app/
 ├── db.py                    Engine async, fábrica de sesiones y Base declarativa
 ├── errors.py                BusinessRuleError, la base de todos los errores de negocio
 ├── clock.py                 Protocolo Clock y SystemClock (la hora se inyecta)
+├── html.py                  Conversión pura de fragmentos HTML a texto plano (`strip_html_tags`)
 ├── users/
 │   ├── domain.py            User (dataclass congelada), generación/parseo de correo entrante y puerto UserRepository
 │   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort, InboundAddressCollision
@@ -54,10 +55,12 @@ src/app/
 │   ├── schemas.py           Esquema HTTP 202
 │   └── api.py               Router: POST /inbound/email
 ├── jobs/
-│   ├── domain.py            Job, JobIn, UpsertResult, JobPage y build_dedup_key puro
+│   ├── domain.py            Job, JobIn, UpsertResult, JobPage, SourceIngestResult, puertos JobRepository/JobSource y build_dedup_key
 │   ├── models.py            JobModel (SQLAlchemy)
 │   ├── repository.py        SqlAlchemyJobRepository (upsert_many y list_jobs)
-│   ├── service.py           JobService (persistencia y listado paginado)
+│   ├── sources.py           Adaptadores HTTP async (RemotiveSource, RemoteOkSource) y parseo de salario
+│   ├── service.py           JobService e ingest_jobs (persistencia, listado e ingesta independiente por fuente)
+│   ├── ingest.py            CLI `python -m app.jobs.ingest` para ejecutar la ingesta y loguear resultados
 │   ├── dependencies.py      get_job_service
 │   ├── schemas.py           Esquemas HTTP de JobResponse y JobListResponse
 │   └── api.py               Router: GET /jobs

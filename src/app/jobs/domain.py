@@ -3,7 +3,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 _COMPANY_SUFFIXES = frozenset({"inc", "llc", "ltd", "gmbh", "sa", "corp"})
@@ -103,3 +103,24 @@ class JobRepository(Protocol):
     async def upsert_many(self, jobs: Sequence[JobIn]) -> UpsertResult: ...
 
     async def list_jobs(self, limit: int = 20, offset: int = 0) -> JobPage: ...
+
+
+@runtime_checkable
+class JobSource(Protocol):
+    """External job source port returning normalized job offers."""
+
+    name: str
+
+    async def fetch(self) -> list[JobIn]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class SourceIngestResult:
+    """Outcome summary produced by ingesting a single job source."""
+
+    source: str
+    fetched: int = 0
+    inserted: int = 0
+    updated: int = 0
+    skipped_duplicates: int = 0
+    error: str | None = None

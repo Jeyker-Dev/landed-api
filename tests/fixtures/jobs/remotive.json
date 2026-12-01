@@ -1,0 +1,40 @@
+{
+  "0-legal-notice": "Remotive API public jobs feed.",
+  "job-count": 3,
+  "jobs": [
+    {
+      "id": 1928374,
+      "url": "  https://remotive.com/remote-jobs/software-dev/senior-python-engineer-1928374  ",
+      "title": "  Senior Python Engineer  ",
+      "company_name": "  Acme Labs, Inc.  ",
+      "category": "Software Development",
+      "tags": [" python ", "fastapi", ""],
+      "job_type": "full_time",
+      "publication_date": "2026-11-30T14:30:00",
+      "candidate_required_location": "  Worldwide  ",
+      "salary": "$90,000 - $120,000",
+      "description": "<h2>About the Role</h2><p>Build <strong>reliable</strong> APIs &amp; pipelines.</p><ul><li>Python 3.13</li></ul><script>evil()</script>"
+    },
+    {
+      "id": 1928375,
+      "url": "https://remotive.com/remote-jobs/devops/platform-engineer-1928375",
+      "title": "Platform Engineer",
+      "company_name": "Northstar Cloud",
+      "category": "DevOps / Sysadmin",
+      "tags": ["terraform", "aws"],
+      "job_type": "full_time",
+      "publication_date": "2026-11-29T09:00:00+02:00",
+      "candidate_required_location": "   ",
+      "salary": "Competitive + equity",
+      "description": "   "
+    },
+    {
+      "id": 9999999,
+      "url": "https://remotive.com/remote-jobs/software-dev/broken-9999999",
+      "title": "   ",
+      "company_name": "Broken Corp",
+      "publication_date": "2026-11-28T10:00:00",
+      "description": "<p>Missing title should be skipped.</p>"
+    }
+  ]
+}

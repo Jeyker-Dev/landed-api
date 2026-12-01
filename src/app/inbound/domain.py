@@ -10,10 +10,10 @@ from email.errors import (
     MissingHeaderBodySeparatorDefect,
 )
 from email.message import EmailMessage, MIMEPart
-from html.parser import HTMLParser
 from typing import Protocol
 from uuid import UUID
 
+from app.html import strip_html_tags
 from app.inbound.errors import InvalidEmailPayload, InvalidWebhookSignature
 
 MAX_WEBHOOK_TIMESTAMP_DRIFT_SECONDS = 300
@@ -37,71 +37,6 @@ _STANDARD_EMAIL_HEADERS = frozenset(
         "delivered-to",
     }
 )
-_BLOCK_HTML_TAGS = frozenset(
-    {
-        "p",
-        "div",
-        "br",
-        "li",
-        "tr",
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "blockquote",
-        "section",
-        "article",
-        "header",
-        "footer",
-    }
-)
-_IGNORED_HTML_TAGS = frozenset({"script", "style"})
-
-
-class _HTMLTextExtractor(HTMLParser):
-    """Extract readable plain text from an HTML fragment without script/style noise."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self._ignore_depth = 0
-        self._parts: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        _ = attrs
-        lowered = tag.lower()
-        if lowered in _IGNORED_HTML_TAGS:
-            self._ignore_depth += 1
-        elif lowered in _BLOCK_HTML_TAGS and self._ignore_depth == 0:
-            self._parts.append("\n")
-
-    def handle_endtag(self, tag: str) -> None:
-        lowered = tag.lower()
-        if lowered in _IGNORED_HTML_TAGS and self._ignore_depth > 0:
-            self._ignore_depth -= 1
-        elif lowered in _BLOCK_HTML_TAGS and self._ignore_depth == 0:
-            self._parts.append("\n")
-
-    def handle_data(self, data: str) -> None:
-        if self._ignore_depth == 0:
-            self._parts.append(data)
-
-    def extract_text(self) -> str:
-        raw_lines = "".join(self._parts).splitlines()
-        cleaned: list[str] = []
-        for line in raw_lines:
-            normalized = re.sub(r"[ \t]+", " ", line).strip()
-            if normalized:
-                cleaned.append(normalized)
-        return "\n".join(cleaned)
-
-
-def _strip_html_tags(html_content: str) -> str:
-    extractor = _HTMLTextExtractor()
-    extractor.feed(html_content)
-    extractor.close()
-    return extractor.extract_text()
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,7 +212,7 @@ def parse_inbound_email(raw_body: bytes) -> ParsedEmail:
     if isinstance(plain_part, MIMEPart):
         body_text = _read_text_part(plain_part)
     elif body_html is not None:
-        body_text = _strip_html_tags(body_html)
+        body_text = strip_html_tags(body_html)
     else:
         body_text = ""
 

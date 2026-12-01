@@ -1,0 +1,39 @@
+[
+  {
+    "legal": "API Terms of Service: Please link back to Remote OK when displaying listings.",
+    "last_updated": 1764500000
+  },
+  {
+    "slug": "remote-staff-platform-engineer-cloudscale-1048592",
+    "id": "1048592",
+    "epoch": "1764504000",
+    "date": "2026-11-30T12:00:00+00:00",
+    "company": "  CloudScale Labs  ",
+    "position": "  Staff Platform Engineer  ",
+    "tags": ["golang", " kubernetes ", ""],
+    "description": "<div><p>Lead our <em>cloud</em> platform &amp; infra.</p><style>.x { display: none; }</style></div>",
+    "location": "  Americas / Europe  ",
+    "salary_min": 130000,
+    "salary_max": 165000,
+    "url": "  https://remoteok.com/remote-jobs/1048592-staff-platform-engineer  "
+  },
+  {
+    "slug": "remote-backend-developer-minimal-1048593",
+    "id": 1048593,
+    "epoch": 1764417600,
+    "company": "Minimal Remote Co",
+    "position": "Backend Developer",
+    "tags": [],
+    "description": "<p>Remote role &amp; async team.</p>",
+    "location": "",
+    "salary_min": 0,
+    "salary_max": 0,
+    "url": "https://remoteok.com/remote-jobs/1048593-backend-developer"
+  },
+  {
+    "id": "1048599",
+    "url": "https://remoteok.com/remote-jobs/1048599-broken",
+    "company": "Broken Inc.",
+    "position": ""
+  }
+]

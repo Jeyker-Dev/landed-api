@@ -1,1 +1,2 @@
 */5 * * * * python scripts/heartbeat.py
+0 */4 * * * python -m app.jobs.ingest
