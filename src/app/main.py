@@ -13,6 +13,7 @@ from app.db import create_engine, create_session_factory
 from app.health.api import router as health_router
 from app.inbound.api import router as inbound_router
 from app.inbound.errors import InvalidEmailPayload, InvalidWebhookSignature
+from app.jobs.api import router as jobs_router
 from app.users.api import router as users_router
 
 
@@ -78,6 +79,7 @@ def create_app(
     application.include_router(auth_router)
     application.include_router(users_router)
     application.include_router(inbound_router)
+    application.include_router(jobs_router)
     return application
 
 

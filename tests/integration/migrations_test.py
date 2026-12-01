@@ -13,6 +13,7 @@ from app.db import Base
 
 INITIAL_REVISION = "2e215cbe92c7"
 INBOUND_LOCAL_PART_REVISION = "17b874e8517c"
+INBOUND_EMAILS_REVISION = "b9eb30c4caf6"
 
 
 def _alembic_config(database_url: str) -> Config:
@@ -235,5 +236,75 @@ async def test_inbound_emails_migration_creates_and_drops_table(
         async with engine.connect() as conn:
             tables_after = await conn.run_sync(_get_table_names)
             assert "inbound_emails" not in tables_after
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.usefixtures("ensure_test_database")
+async def test_jobs_migration_creates_and_drops_table(
+    test_database_url: str,
+) -> None:
+    cfg = _alembic_config(test_database_url)
+    await asyncio.to_thread(command.downgrade, cfg, "base")
+    await asyncio.to_thread(command.upgrade, cfg, INBOUND_EMAILS_REVISION)
+
+    engine = create_async_engine(test_database_url)
+    try:
+        async with engine.connect() as conn:
+            tables_before = await conn.run_sync(_get_table_names)
+            assert "jobs" not in tables_before
+
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+
+        async with engine.connect() as conn:
+            tables = await conn.run_sync(_get_table_names)
+            assert "jobs" in tables
+
+            cols = await conn.run_sync(_get_columns, "jobs")
+            assert set(cols) == {
+                "id",
+                "source",
+                "external_id",
+                "url",
+                "title",
+                "company",
+                "description",
+                "location",
+                "remote_scope",
+                "salary_min",
+                "salary_max",
+                "salary_currency",
+                "tags",
+                "posted_at",
+                "fetched_at",
+                "dedup_key",
+            }
+            assert cols["source"]["nullable"] is False
+            assert cols["external_id"]["nullable"] is False
+            assert cols["url"]["nullable"] is False
+            assert cols["title"]["nullable"] is False
+            assert cols["company"]["nullable"] is False
+            assert cols["description"]["nullable"] is True
+            assert cols["location"]["nullable"] is True
+            assert cols["remote_scope"]["nullable"] is True
+            assert cols["salary_min"]["nullable"] is True
+            assert cols["salary_max"]["nullable"] is True
+            assert cols["salary_currency"]["nullable"] is True
+            assert cols["tags"]["nullable"] is False
+            assert cols["posted_at"]["nullable"] is True
+            assert cols["fetched_at"]["nullable"] is False
+            assert cols["dedup_key"]["nullable"] is False
+
+            assert await conn.run_sync(_has_index_on, "jobs", "dedup_key")
+            assert await conn.run_sync(_has_index_on, "jobs", "posted_at")
+
+            uniques = await conn.run_sync(lambda c: inspect(c).get_unique_constraints("jobs"))
+            assert any(uc["column_names"] == ["source", "external_id"] for uc in uniques)
+
+        await asyncio.to_thread(command.downgrade, cfg, INBOUND_EMAILS_REVISION)
+
+        async with engine.connect() as conn:
+            tables_after = await conn.run_sync(_get_table_names)
+            assert "jobs" not in tables_after
     finally:
         await engine.dispose()

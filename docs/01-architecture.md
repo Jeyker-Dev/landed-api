@@ -53,6 +53,14 @@ src/app/
 │   ├── dependencies.py      get_inbound_email_service
 │   ├── schemas.py           Esquema HTTP 202
 │   └── api.py               Router: POST /inbound/email
+├── jobs/
+│   ├── domain.py            Job, JobIn, UpsertResult, JobPage y build_dedup_key puro
+│   ├── models.py            JobModel (SQLAlchemy)
+│   ├── repository.py        SqlAlchemyJobRepository (upsert_many y list_jobs)
+│   ├── service.py           JobService (persistencia y listado paginado)
+│   ├── dependencies.py      get_job_service
+│   ├── schemas.py           Esquemas HTTP de JobResponse y JobListResponse
+│   └── api.py               Router: GET /jobs
 └── health/
     └── api.py               Router: GET /health
 scripts/
@@ -99,8 +107,9 @@ Reglas entre capas:
 | POST | `/auth/logout` | No (usa el refresh token) | Revoca la sesión del refresh token |
 | GET | `/users/me` | Bearer | Devuelve el usuario autenticado |
 | POST | `/inbound/email` | Firma HMAC-SHA256 | Recibe correo entrante crudo del Worker y lo guarda por usuario |
+| GET | `/jobs` | Bearer | Lista ofertas normalizadas paginadas por `posted_at` descendente (`NULLS LAST`) |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md) y [areas/inbound-email.md](areas/inbound-email.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/inbound-email.md](areas/inbound-email.md) y [areas/jobs.md](areas/jobs.md).
 
 ## Decisiones
 

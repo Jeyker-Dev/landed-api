@@ -12,6 +12,7 @@ Backend for Landed, the app for finding remote jobs and tracking applications fr
   - `POST /auth/logout` — idempotently revokes the refresh token's session family (`204`).
   - `GET /users/me` — returns the authenticated user profile (`Bearer` token), including their per-user `inbound_email` forwarding address (`{local_part}@{INBOUND_EMAIL_DOMAIN}`).
   - `POST /inbound/email` — HMAC-SHA256 signed webhook accepting raw `message/rfc822` emails from the Cloudflare Email Worker (`202 {"status": "accepted"}`).
+  - `GET /jobs` — returns paginated normalized job offers (`limit` default `20`, max `100`, `offset` default `0`) ordered by `posted_at` descending (`NULLS LAST`), requiring a `Bearer` access token.
 - **Token flow**: short-lived `HS256` access JWTs (`15` minutes by default) paired with opaque refresh tokens (`30` days by default) stored only as SHA-256 hashes, rotated per use with family-wide revocation on reuse. Users are created via CLI rather than public signup. See [docs/areas/auth.md](docs/areas/auth.md) for the full auth specification and rules.
 
 ## Setup

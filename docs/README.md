@@ -9,6 +9,7 @@
 | [roadmap.md](roadmap.md) | Fases y referencias externas |
 | [areas/auth.md](areas/auth.md) | Endpoints, reglas y errores de autenticación y usuarios |
 | [areas/inbound-email.md](areas/inbound-email.md) | Contrato del webhook `POST /inbound/email`, firma HMAC y parseo MIME |
+| [areas/jobs.md](areas/jobs.md) | Modelo normalizado de ofertas, deduplicación y `GET /jobs` |
 | [areas/database.md](areas/database.md) | Tablas, reglas de migraciones y riesgos |
 | [areas/infrastructure.md](areas/infrastructure.md) | Variables de entorno, Docker, salud y comandos de calidad |
 | [areas/antigravity-build-prompt.md](areas/antigravity-build-prompt.md) | Prompt para construir la plantilla con Antigravity |

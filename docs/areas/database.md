@@ -43,6 +43,27 @@ Decisión de base: [ADR-001](../decisions/ADR-001-postgresql-sqlalchemy-async.md
 | `received_at` | `TIMESTAMPTZ` | UTC (del `Clock` del servidor) |
 | `raw_size` | `INTEGER` | Tamaño en bytes del MIME recibido |
 
+### `jobs`
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `id` | `UUID` | Clave primaria, generada por la aplicación |
+| `source` | `TEXT` | Fuente de origen (p. ej. `remotive`); `UNIQUE(source, external_id)` |
+| `external_id` | `TEXT` | Identificador de la oferta en la fuente |
+| `url` | `TEXT` | URL de la oferta |
+| `title` | `TEXT` | Título normalizado de la oferta |
+| `company` | `TEXT` | Nombre de la empresa |
+| `description` | `TEXT` | Descripción, `NULL` si falta |
+| `location` | `TEXT` | Ubicación, `NULL` si falta |
+| `remote_scope` | `TEXT` | Alcance remoto crudo (p. ej. `Worldwide`, `USA only`), `NULL` si falta |
+| `salary_min` | `INTEGER` | Salario mínimo entero, `NULL` si falta |
+| `salary_max` | `INTEGER` | Salario máximo entero, `NULL` si falta |
+| `salary_currency` | `VARCHAR(3)` | Código ISO de moneda, `NULL` si falta |
+| `tags` | `TEXT[]` | Arreglo de etiquetas, `{}` por defecto |
+| `posted_at` | `TIMESTAMPTZ` | Fecha de publicación en UTC, con índice, `NULL` si falta |
+| `fetched_at` | `TIMESTAMPTZ` | Fecha de captura en UTC, no nula |
+| `dedup_key` | `TEXT` | Clave normalizada de deduplicación `(company, title)`, con índice |
+
 ## Reglas
 
 - Una migración de Alembic por cambio de esquema, con un mensaje descriptivo (`alembic revision --autogenerate -m "create users"`), revisada a mano antes de aplicarla.
