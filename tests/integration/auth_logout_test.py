@@ -60,12 +60,15 @@ async def _insert_user(
             await conn.execute(
                 text(
                     "INSERT INTO users "
-                    "(id, email, password_hash, is_active, created_at, updated_at) "
-                    "VALUES (:id, :email, :password_hash, true, :created_at, :updated_at)"
+                    "(id, email, inbound_local_part, password_hash, "
+                    "is_active, created_at, updated_at) "
+                    "VALUES (:id, :email, :inbound_local_part, :password_hash, "
+                    "true, :created_at, :updated_at)"
                 ),
                 {
                     "id": user_id,
                     "email": email,
+                    "inbound_local_part": f"user.{user_id[:10].replace('-', 'a')}",
                     "password_hash": password_hash,
                     "created_at": now,
                     "updated_at": now,

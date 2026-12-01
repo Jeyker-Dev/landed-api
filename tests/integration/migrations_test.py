@@ -1,12 +1,17 @@
 import asyncio
+import re
+from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, inspect
+from sqlalchemy import Connection, inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db import Base
+
+INITIAL_REVISION = "2e215cbe92c7"
 
 
 def _alembic_config(database_url: str) -> Config:
@@ -55,13 +60,17 @@ async def test_initial_migration_creates_and_drops_auth_tables(
             assert set(users_cols) == {
                 "id",
                 "email",
+                "inbound_local_part",
                 "password_hash",
                 "is_active",
                 "created_at",
                 "updated_at",
             }
+            assert users_cols["inbound_local_part"]["nullable"] is False
             assert users_cols["is_active"]["nullable"] is False
             assert await conn.run_sync(_has_unique_column, "users", "email")
+            assert await conn.run_sync(_has_unique_column, "users", "inbound_local_part")
+            assert await conn.run_sync(_has_index_on, "users", "inbound_local_part")
 
             rt_cols = await conn.run_sync(_get_columns, "refresh_tokens")
             assert set(rt_cols) == {
@@ -94,3 +103,71 @@ async def test_initial_migration_creates_and_drops_auth_tables(
     finally:
         await engine.dispose()
         assert Base.metadata is not None
+
+
+@pytest.mark.usefixtures("ensure_test_database")
+async def test_inbound_local_part_migration_backfills_existing_users_and_downgrades(
+    test_database_url: str,
+) -> None:
+    cfg = _alembic_config(test_database_url)
+    await asyncio.to_thread(command.downgrade, cfg, "base")
+    await asyncio.to_thread(command.upgrade, cfg, INITIAL_REVISION)
+
+    now = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
+    first_id = uuid4()
+    second_id = uuid4()
+    engine = create_async_engine(test_database_url)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO users "
+                    "(id, email, password_hash, is_active, created_at, updated_at) "
+                    "VALUES (:id, :email, :password_hash, true, :created_at, :updated_at)"
+                ),
+                [
+                    {
+                        "id": first_id,
+                        "email": "alice.dev@example.com",
+                        "password_hash": "hash-1",
+                        "created_at": now,
+                        "updated_at": now,
+                    },
+                    {
+                        "id": second_id,
+                        "email": "._-+@example.com",
+                        "password_hash": "hash-2",
+                        "created_at": now,
+                        "updated_at": now,
+                    },
+                ],
+            )
+
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+
+        async with engine.connect() as conn:
+            users_cols = await conn.run_sync(_get_columns, "users")
+            assert users_cols["inbound_local_part"]["nullable"] is False
+            assert await conn.run_sync(_has_unique_column, "users", "inbound_local_part")
+            assert await conn.run_sync(_has_index_on, "users", "inbound_local_part")
+
+            rows = (
+                await conn.execute(
+                    text("SELECT email, inbound_local_part FROM users ORDER BY email")
+                )
+            ).all()
+            by_email = {row.email: row.inbound_local_part for row in rows}
+            assert re.fullmatch(r"alicedev\.[a-z0-9]{10}", by_email["alice.dev@example.com"])
+            assert re.fullmatch(r"user\.[a-z0-9]{10}", by_email["._-+@example.com"])
+            assert len(set(by_email.values())) == 2
+
+        await asyncio.to_thread(command.downgrade, cfg, INITIAL_REVISION)
+
+        async with engine.connect() as conn:
+            users_cols_after = await conn.run_sync(_get_columns, "users")
+            assert "inbound_local_part" not in users_cols_after
+            assert not await conn.run_sync(_has_index_on, "users", "inbound_local_part")
+            count = (await conn.execute(text("SELECT count(*) FROM users"))).scalar_one()
+            assert count == 2
+    finally:
+        await engine.dispose()

@@ -11,7 +11,7 @@ from app.clock import SystemClock
 from app.config import get_settings
 from app.db import create_engine, create_session_factory
 from app.errors import BusinessRuleError
-from app.users.domain import User
+from app.users.domain import User, format_inbound_email
 from app.users.repository import SqlAlchemyUserRepository
 from app.users.service import UserService
 
@@ -40,6 +40,7 @@ async def _create_user(email: str, password: str) -> User:
                 users=SqlAlchemyUserRepository(session),
                 hasher=PasswordHasher(),
                 clock=SystemClock(),
+                inbound_email_domain=settings.inbound_email_domain,
             )
             return await service.create_user(email=email, password=password)
     finally:
@@ -58,7 +59,11 @@ def main() -> int:
         print("Aborted.", file=sys.stderr)
         return 1
 
-    print(f"User created: {user.email} ({user.id})")
+    inbound_email = format_inbound_email(
+        user.inbound_local_part,
+        get_settings().inbound_email_domain,
+    )
+    print(f"User created: {user.email} ({user.id}, inbound: {inbound_email})")
     return 0
 
 

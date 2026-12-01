@@ -10,6 +10,7 @@ Decisión de base: [ADR-001](../decisions/ADR-001-postgresql-sqlalchemy-async.md
 |---|---|---|
 | `id` | `UUID` | Clave primaria, generada por la aplicación |
 | `email` | `VARCHAR(320)` | Único, normalizado en minúsculas |
+| `inbound_local_part` | `VARCHAR(64)` | No nulo, único, con índice; formato `{prefix}.{suffix}` |
 | `password_hash` | `TEXT` | Hash Argon2 de pwdlib |
 | `is_active` | `BOOLEAN` | `true` por defecto |
 | `created_at` | `TIMESTAMPTZ` | UTC |

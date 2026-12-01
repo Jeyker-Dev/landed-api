@@ -49,6 +49,10 @@ class FakeUserRepository:
     async def get_by_email(self, email: str) -> User | None:
         return next((u for u in self.by_id.values() if u.email == email), None)
 
+    async def get_by_inbound_local_part(self, local_part: str) -> User | None:
+        normalized = local_part.strip().lower()
+        return next((u for u in self.by_id.values() if u.inbound_local_part == normalized), None)
+
     async def add(self, user: User) -> User:
         self.by_id[user.id] = user
         return user
@@ -167,6 +171,7 @@ async def test_login_with_inactive_user_raises_invalid_credentials() -> None:
     inactive = User(
         id=uuid4(),
         email="inactive@example.com",
+        inbound_local_part="inactive.1234567890",
         password_hash="hashed:correct-horse-12",
         is_active=False,
         created_at=now,

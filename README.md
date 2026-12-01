@@ -10,7 +10,7 @@ Backend for Landed, the app for finding remote jobs and tracking applications fr
   - `POST /auth/token` — OAuth2 password login returning an access JWT and an opaque refresh token.
   - `POST /auth/refresh` — rotates the refresh token within its family and detects reuse.
   - `POST /auth/logout` — idempotently revokes the refresh token's session family (`204`).
-  - `GET /users/me` — returns the authenticated user profile (`Bearer` token).
+  - `GET /users/me` — returns the authenticated user profile (`Bearer` token), including their per-user `inbound_email` forwarding address (`{local_part}@{INBOUND_EMAIL_DOMAIN}`).
 - **Token flow**: short-lived `HS256` access JWTs (`15` minutes by default) paired with opaque refresh tokens (`30` days by default) stored only as SHA-256 hashes, rotated per use with family-wide revocation on reuse. Users are created via CLI rather than public signup. See [docs/areas/auth.md](docs/areas/auth.md) for the full auth specification and rules.
 
 ## Setup
@@ -22,7 +22,7 @@ cp .env.example .env
 openssl rand -hex 32
 ```
 
-Paste the generated output as the value of `JWT_SECRET=` in `.env`. Before deploying to a server, replace the default `POSTGRES_PASSWORD` and `DATABASE_URL` credentials as well.
+Paste the generated output as the value of `JWT_SECRET=` in `.env`. Before deploying to a server, replace the default `POSTGRES_PASSWORD` and `DATABASE_URL` credentials as well, and set `INBOUND_EMAIL_DOMAIN` once the production inbound domain is configured (defaults to `in.landed.local`).
 
 ## Running with Docker Compose
 

@@ -26,11 +26,11 @@ src/app/
 ├── errors.py                BusinessRuleError, la base de todos los errores de negocio
 ├── clock.py                 Protocolo Clock y SystemClock (la hora se inyecta)
 ├── users/
-│   ├── domain.py            User (dataclass congelada) y el puerto UserRepository
-│   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort
+│   ├── domain.py            User (dataclass congelada), generación/parseo de correo entrante y puerto UserRepository
+│   ├── errors.py            EmailAlreadyRegistered, PasswordTooShort, InboundAddressCollision
 │   ├── models.py            UserModel (SQLAlchemy)
 │   ├── repository.py        SqlAlchemyUserRepository
-│   ├── service.py           Casos de uso: crear usuario, obtener por id
+│   ├── service.py           Casos de uso: crear usuario, obtener por id/email/correo entrante
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: GET /users/me
 ├── auth/

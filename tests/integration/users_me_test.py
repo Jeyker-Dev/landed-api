@@ -50,8 +50,8 @@ async def _insert_user(
     *,
     email: str,
     password: str,
-    is_active: bool,
     now: datetime,
+    inbound_local_part: str = "alice.8f3k2q1234",
 ) -> str:
     user_id = str(uuid4())
     password_hash = PasswordHasher().hash(password)
@@ -61,14 +61,16 @@ async def _insert_user(
             await conn.execute(
                 text(
                     "INSERT INTO users "
-                    "(id, email, password_hash, is_active, created_at, updated_at) "
-                    "VALUES (:id, :email, :password_hash, :is_active, :created_at, :updated_at)"
+                    "(id, email, inbound_local_part, password_hash, "
+                    "is_active, created_at, updated_at) "
+                    "VALUES (:id, :email, :inbound_local_part, :password_hash, "
+                    "true, :created_at, :updated_at)"
                 ),
                 {
                     "id": user_id,
                     "email": email,
+                    "inbound_local_part": inbound_local_part,
                     "password_hash": password_hash,
-                    "is_active": is_active,
                     "created_at": now,
                     "updated_at": now,
                 },
@@ -78,11 +80,15 @@ async def _insert_user(
     return user_id
 
 
-def _make_settings(database_url: str) -> Settings:
+def _make_settings(
+    database_url: str,
+    inbound_email_domain: str = "in.landed.local",
+) -> Settings:
     return Settings(
         _env_file=None,
         database_url=database_url,
         jwt_secret=SecretStr(TEST_JWT_SECRET),
+        inbound_email_domain=inbound_email_domain,
     )
 
 
@@ -100,7 +106,6 @@ async def test_me_returns_authenticated_user_without_password_hash(migrated_db_u
         migrated_db_url,
         email="alice@example.com",
         password="correct-horse-12",
-        is_active=True,
         now=fixed_now,
     )
     application = create_app(settings=_make_settings(migrated_db_url), clock=FakeClock(fixed_now))
@@ -121,12 +126,45 @@ async def test_me_returns_authenticated_user_without_password_hash(migrated_db_u
 
     assert me_resp.status_code == 200
     body = me_resp.json()
-    assert set(body) == {"id", "email", "is_active", "created_at"}
+    assert set(body) == {"id", "email", "inbound_email", "is_active", "created_at"}
     assert "password_hash" not in body
     assert body["id"] == user_id
     assert body["email"] == "alice@example.com"
+    assert body["inbound_email"] == "alice.8f3k2q1234@in.landed.local"
     assert body["is_active"] is True
     assert datetime.fromisoformat(body["created_at"]) == fixed_now
+
+
+async def test_me_returns_inbound_email_with_configured_domain(migrated_db_url: str) -> None:
+    fixed_now = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
+    await _insert_user(
+        migrated_db_url,
+        email="alice@example.com",
+        password="correct-horse-12",
+        now=fixed_now,
+        inbound_local_part="alice.99999aaaaa",
+    )
+    application = create_app(
+        settings=_make_settings(migrated_db_url, inbound_email_domain="in.landed.example"),
+        clock=FakeClock(fixed_now),
+    )
+
+    async with (
+        application.router.lifespan_context(application),
+        AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client,
+    ):
+        token_resp = await client.post(
+            "/auth/token",
+            data={"username": "alice@example.com", "password": "correct-horse-12"},
+        )
+        access_token = token_resp.json()["access_token"]
+        me_resp = await client.get(
+            "/users/me",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+
+    assert me_resp.status_code == 200
+    assert me_resp.json()["inbound_email"] == "alice.99999aaaaa@in.landed.example"
 
 
 async def test_me_returns_401_when_token_is_missing(migrated_db_url: str) -> None:
@@ -152,7 +190,6 @@ async def test_me_returns_401_when_token_has_invalid_signature(migrated_db_url: 
         migrated_db_url,
         email="alice@example.com",
         password="correct-horse-12",
-        is_active=True,
         now=fixed_now,
     )
     bad_token = jwt.encode(
@@ -189,7 +226,6 @@ async def test_me_returns_401_when_token_is_expired(migrated_db_url: str) -> Non
         migrated_db_url,
         email="alice@example.com",
         password="correct-horse-12",
-        is_active=True,
         now=fixed_now,
     )
     clock = FakeClock(fixed_now)
@@ -224,7 +260,6 @@ async def test_me_returns_401_when_token_type_is_not_access(migrated_db_url: str
         migrated_db_url,
         email="alice@example.com",
         password="correct-horse-12",
-        is_active=True,
         now=fixed_now,
     )
     wrong_type_token = jwt.encode(
@@ -291,7 +326,6 @@ async def test_me_returns_401_when_user_is_inactive(migrated_db_url: str) -> Non
         migrated_db_url,
         email="alice@example.com",
         password="correct-horse-12",
-        is_active=True,
         now=fixed_now,
     )
     application = create_app(settings=_make_settings(migrated_db_url), clock=FakeClock(fixed_now))

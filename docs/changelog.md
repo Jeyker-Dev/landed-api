@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-30
+
+- Dirección de correo entrante por usuario (`INBOUND_EMAIL_DOMAIN` en `src/app/config.py` y `.env.example`, con valor por defecto `in.landed.local`): columna `inbound_local_part` en `users` (`src/app/users/models.py` y migración `migrations/versions/17b874e8517c_add_inbound_local_part_to_users.py` con backfill de usuarios existentes), generador con `secrets` y reintentos hasta 5 veces en `src/app/users/domain.py` y `src/app/users/service.py`, búsqueda insensible a mayúsculas por dirección entrante en `SqlAlchemyUserRepository` y `UserService`, exposición de `inbound_email` en `GET /users/me` (`src/app/users/api.py`, `src/app/users/schemas.py`), alta en `scripts/create_user.py`, documentación actualizada (`README.md`, `docs/areas/auth.md`, `docs/areas/database.md`, `docs/areas/infrastructure.md`, `docs/01-architecture.md`) y tests unitarios y de integración.
+
 ## 2026-11-17
 
 - Guía de uso en `README.md` (creación desde plantilla, Docker Compose, primer usuario, desarrollo local y creación de un dominio copiando `users/`) verificada desde cero en un clon limpio.

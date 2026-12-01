@@ -7,3 +7,7 @@ class EmailAlreadyRegistered(BusinessRuleError):  # noqa: N818
 
 class PasswordTooShort(BusinessRuleError):  # noqa: N818
     """Raised when a user password is shorter than the required minimum length."""
+
+
+class InboundAddressCollision(BusinessRuleError):  # noqa: N818
+    """Raised when a unique inbound email local part cannot be allocated."""

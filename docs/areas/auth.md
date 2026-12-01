@@ -34,7 +34,7 @@ Decisión de base: [ADR-002](../decisions/ADR-002-jwt-refresh-token-rotation.md)
 ### `GET /users/me`
 
 - Cabecera `Authorization: Bearer <access_token>`.
-- 200: `{"id": "<uuid>", "email": "...", "is_active": true, "created_at": "<ISO 8601 UTC>"}`. Nunca incluye `password_hash`.
+- 200: `{"id": "<uuid>", "email": "...", "inbound_email": "<prefix>.<suffix>@<INBOUND_EMAIL_DOMAIN>", "is_active": true, "created_at": "<ISO 8601 UTC>"}`. Nunca incluye `password_hash`, y `inbound_email` nunca se expone en datos de otros usuarios.
 - 401 con `{"detail": "Could not validate credentials"}` y `WWW-Authenticate: Bearer` si el token falta, tiene mala firma, venció, no es de tipo `access` o el usuario no existe o está inactivo.
 
 ## Reglas de negocio vigentes
@@ -50,6 +50,8 @@ Decisión de base: [ADR-002](../decisions/ADR-002-jwt-refresh-token-rotation.md)
 9. Si llega a `/auth/refresh` un token ya revocado, se revocan todos los tokens activos de su familia y se responde 401. El error de dominio es `RefreshTokenReused`.
 10. El logout revoca todos los tokens activos de la familia del token recibido.
 11. Toda hora se toma del `Clock` inyectado, en UTC.
+12. Todo usuario recibe al crearse un `inbound_local_part` único con formato `{prefix}.{suffix}`: `prefix` es la parte previa al `@` en minúsculas filtrada a `[a-z0-9]` (máximo 12 caracteres, o `user` si queda vacía) y `suffix` son 10 caracteres aleatorios de `[a-z0-9]` generados con `secrets`. Ante una colisión de unicidad se reintenta hasta 5 veces y luego falla con `InboundAddressCollision`.
+13. La dirección entrante completa se arma al vuelo como `{inbound_local_part}@{INBOUND_EMAIL_DOMAIN}` y la búsqueda por dirección entrante (`UserService.get_by_inbound_email`) compara sin distinguir mayúsculas y devuelve `None` si el dominio no coincide con `INBOUND_EMAIL_DOMAIN` o si no existe el usuario.
 
 ## Alta de usuarios
 
@@ -66,5 +68,6 @@ Todos heredan de `BusinessRuleError` (`src/app/errors.py`):
 | `RefreshTokenReused` | Refresh token ya revocado | 401 (después de revocar la familia) |
 | `EmailAlreadyRegistered` | Alta con un email existente | Solo en el script |
 | `PasswordTooShort` | Alta con menos de 12 caracteres | Solo en el script |
+| `InboundAddressCollision` | Falla al asignar un `inbound_local_part` único tras 5 intentos | Solo en el script |
 
 Los errores esperados no se registran en el log. Un reúso detectado (`RefreshTokenReused`) sí se registra como `warning`, con el `family_id` y sin el token.

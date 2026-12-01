@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 import subprocess
 import sys
 from collections.abc import AsyncIterator
@@ -74,13 +75,47 @@ async def test_create_user_script_creates_active_user_with_normalized_email(
         async with engine.connect() as conn:
             row = (
                 await conn.execute(
-                    text("SELECT email, password_hash, is_active FROM users WHERE email = :email"),
+                    text(
+                        "SELECT email, inbound_local_part, password_hash, is_active "
+                        "FROM users WHERE email = :email"
+                    ),
                     {"email": "alice@example.com"},
                 )
             ).one()
             assert row.email == "alice@example.com"
+            assert re.fullmatch(r"alice\.[a-z0-9]{10}", row.inbound_local_part) is not None
             assert row.is_active is True
             assert PasswordHasher().verify("correct-horse-12", row.password_hash) is True
+    finally:
+        await engine.dispose()
+
+
+async def test_create_user_script_assigns_distinct_inbound_addresses(
+    migrated_test_db: str,
+) -> None:
+    first = await asyncio.to_thread(
+        _run_create_user,
+        migrated_test_db,
+        "alice@example.com",
+        "correct-horse-12\ncorrect-horse-12\n",
+    )
+    second = await asyncio.to_thread(
+        _run_create_user,
+        migrated_test_db,
+        "alice@other.com",
+        "correct-horse-12\ncorrect-horse-12\n",
+    )
+    assert first.returncode == 0
+    assert second.returncode == 0
+
+    engine = create_async_engine(migrated_test_db)
+    try:
+        async with engine.connect() as conn:
+            local_parts = (
+                (await conn.execute(text("SELECT inbound_local_part FROM users"))).scalars().all()
+            )
+            assert len(local_parts) == 2
+            assert len(set(local_parts)) == 2
     finally:
         await engine.dispose()
 

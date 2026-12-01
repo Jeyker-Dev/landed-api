@@ -19,12 +19,14 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token", auto_error=False)
 
 
 def _build_user_service(request: Request, session: AsyncSession) -> UserService:
+    settings: Settings = request.app.state.settings
     clock: Clock = request.app.state.clock
     hasher: PasswordHasher = request.app.state.password_hasher
     return UserService(
         users=SqlAlchemyUserRepository(session),
         hasher=hasher,
         clock=clock,
+        inbound_email_domain=settings.inbound_email_domain,
     )
 
 
