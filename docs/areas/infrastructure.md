@@ -23,7 +23,7 @@ Variables de entorno leídas con pydantic-settings en `src/app/config.py`. `.env
   - `db`: PostgreSQL 17 con volumen persistente y `healthcheck` (`pg_isready`).
   - `api`: depende de `db` en estado `healthy`, corre `alembic upgrade head` y después Uvicorn en el puerto 8000, expone `healthcheck` sobre `GET /health` con `urllib` y lee `.env`.
   - `scheduler`: reutiliza la misma imagen de `api`, corre `supercronic /app/docker/scheduler/crontab` como usuario no root con `TZ=UTC`, depende de `db` y `api` en estado `healthy` (garantizando que las migraciones ya corrieron), lee `.env` y usa `restart: unless-stopped`.
-- El mismo compose sirve en local y en el VPS; en el VPS solo cambia el `.env`.
+- `docker-compose.yml` es para desarrollo local (publica puertos y corre `alembic upgrade head` al arrancar); en el VPS se usa `compose.prod.yml` (sin puertos publicados en `db` y con migraciones desde `scripts/deploy.sh`).
 
 ## Scheduler
 
@@ -103,3 +103,39 @@ docker run -d --rm --name landed-api-ci-db -e POSTGRES_USER=app -e POSTGRES_PASS
 TEST_DATABASE_URL=postgresql+asyncpg://app:app@localhost:55432/app_test uv run pytest
 docker stop landed-api-ci-db
 ```
+
+## Producción (VPS)
+
+La API corre en el mismo VPS que FunWork, lifeforge-api y ahorra-api, detrás del proxy compartido.
+
+- **Dominio**: `https://landed-api.duckdns.org`. El Caddy compartido (`~/proxy` en el VPS) termina TLS y redirige al contenedor `api` por la red Docker externa `edge`, con el alias `landed-api:8000`. La plantilla vive en `deploy/caddy/landed.caddy` y se copia en el VPS a `~/proxy/sites/landed.caddy`.
+- **Stack**: `compose.prod.yml` levanta `api` (`uvicorn ... --proxy-headers --forwarded-allow-ips '*'`), `scheduler` (`TZ=UTC`, dependiente de `db` y `api` saludables) y `db` (`postgres:17`). La base no publica puertos; solo es accesible dentro del stack. Las migraciones no corren al arrancar el contenedor, sino desde `scripts/deploy.sh` antes de reiniciar.
+- **Directorio en el VPS** (`~/landed-api`): `.env` de producción (permisos `600`, nunca en el repo), `src/` (clon del repo), `compose.prod.yml`, `backup_db.sh`, `backup_offsite.sh` y `backups/`.
+- **Deploy**: `scripts/deploy.sh` corre los checks locales (`ruff`, `mypy`, `pytest tests/unit`) y, por SSH, actualiza `src/`, construye `landed-api:<sha>`, hace un backup, corre `alembic upgrade head` en un contenedor temporal y reinicia el stack. Conserva la imagen anterior para volver atrás. El destino se configura con `LANDED_DEPLOY_HOST` (o un `.deploy.env` ignorado por git).
+- **Backups**:
+  - Local: `backup_db.sh` guarda un `pg_dump` comprimido en `~/landed-api/backups` en cada deploy y todos los días a las `03:35` (hora del VPS), conservando los 14 más recientes:
+    ```cron
+    35 3 * * * $HOME/landed-api/backup_db.sh >> $HOME/landed-api/backups/cron.log 2>&1
+    ```
+  - Externo: `backup_offsite.sh` sube el dump (`landed-api.sql`) y el `.env` con `restic` al bucket S3 `landed-api-backups` todos los días a las `03:45`, con retención de 7 diarios, 4 semanales y 6 mensuales:
+    ```cron
+    45 3 * * * $HOME/landed-api/backup_offsite.sh >> $HOME/landed-api/backups/offsite.log 2>&1
+    ```
+    Las credenciales (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY`) y `RESTIC_PASSWORD` viven en `~/.config/backup/landed-api.env` (permisos `600`). Sin la contraseña de restic los backups no se pueden restaurar.
+- **Primer usuario**: se crea dentro del contenedor `api`:
+  ```bash
+  docker compose -f compose.prod.yml exec api python scripts/create_user.py --email <email>
+  ```
+
+### Checklist de primer deploy
+
+1. Verificar en el VPS que `docker` y `restic` están instalados, que `~/proxy` está corriendo (dueño de la red Docker `edge`) y que `landed-api.duckdns.org` apunta a la IP del VPS.
+2. Copiar la plantilla `deploy/caddy/landed.caddy` al VPS en `~/proxy/sites/landed.caddy` y recargar la configuración del Caddy compartido para habilitar HTTPS.
+3. Crear `~/landed-api/.env` en el VPS con permisos `600`:
+   - Credenciales propias de PostgreSQL (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`) y `DATABASE_URL` apuntando a `@db:5432/`.
+   - `JWT_SECRET` y `INBOUND_WEBHOOK_SECRET` generados con `openssl rand -hex 32` (dos secretos distintos, mínimo 32 caracteres).
+   - `INBOUND_EMAIL_DOMAIN=in.landed.local` temporalmente (se cambia a `in.<dominio>` al configurar Cloudflare Email Routing).
+4. Crear `~/.config/backup/landed-api.env` en el VPS con permisos `600` (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RESTIC_REPOSITORY` apuntando al bucket `landed-api-backups`, `RESTIC_PASSWORD`) e inicializar el repositorio si el bucket es nuevo (`restic init`).
+5. En tu máquina local, configurar `LANDED_DEPLOY_HOST` (en el entorno o en `.deploy.env`) y ejecutar `scripts/deploy.sh` (crea `~/landed-api/src`, construye la imagen, levanta `db`, corre `alembic upgrade head`, levanta `api` + `scheduler` e instala los crons de las `03:35` y `03:45`).
+6. Verificar salud pública (`curl -fsS https://landed-api.duckdns.org/health`) y crear el primer usuario con `docker compose -f ~/landed-api/compose.prod.yml exec api python scripts/create_user.py --email <email>`.
+7. Probar un backup externo manual (`~/landed-api/backup_offsite.sh`) y confirmar el snapshot con `restic snapshots`.

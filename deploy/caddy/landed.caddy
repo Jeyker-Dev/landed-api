@@ -1,0 +1,5 @@
+# Template for the shared Caddy reverse proxy on the VPS (~/proxy/sites/landed.caddy).
+# Reaches the API container over the external Docker network `edge`.
+landed-api.duckdns.org {
+	reverse_proxy landed-api:8000
+}

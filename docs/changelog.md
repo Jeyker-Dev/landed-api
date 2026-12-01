@@ -2,6 +2,8 @@
 
 ## 2026-12-01
 
+- Stack de producción y despliegue en VPS: `compose.prod.yml` (`api` detrás de la red externa `edge` como `landed-api:8000`, `scheduler` con `TZ=UTC`, `db` sin puertos publicados), `scripts/deploy.sh` (checks locales, build con tag de commit, backup, `alembic upgrade head`, reinicio, retención de imagen previa para rollback e instalación de crons), `scripts/backup_db.sh` (`03:35`, 14 dumps locales), `scripts/backup_offsite.sh` (`03:45`, restic a `landed-api-backups`, 7d/4w/6m), plantilla `deploy/caddy/landed.caddy`, `.deploy.env` en `.gitignore` y guía `Producción (VPS)` + checklist de primer deploy en `docs/areas/infrastructure.md`.
+- Corrección del checksum SHA-256 de `supercronic-linux-arm64` (`v0.2.51`) en `Dockerfile` (64 caracteres hex completos).
 - Servicio `scheduler` con `supercronic` (`v0.2.51`, verificado por SHA-256) en `Dockerfile`, `docker/scheduler/crontab` (`*/5 * * * * python scripts/heartbeat.py`), `scripts/heartbeat.py` (`record_heartbeat` con `Clock` inyectado y log `INFO` en UTC sin escrituras en DB), `healthcheck` HTTP sobre `/health` para `api` y servicio `scheduler` (`TZ=UTC`, `depends_on` `db` y `api` saludables, `restart: unless-stopped`) en `docker-compose.yml`; test unitario en `tests/unit/scripts/heartbeat_test.py` y documentación actualizada (`README.md`, `docs/01-architecture.md`, `docs/areas/infrastructure.md`).
 
 ## 2026-11-30
