@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01
+
+- Servicio `scheduler` con `supercronic` (`v0.2.51`, verificado por SHA-256) en `Dockerfile`, `docker/scheduler/crontab` (`*/5 * * * * python scripts/heartbeat.py`), `scripts/heartbeat.py` (`record_heartbeat` con `Clock` inyectado y log `INFO` en UTC sin escrituras en DB), `healthcheck` HTTP sobre `/health` para `api` y servicio `scheduler` (`TZ=UTC`, `depends_on` `db` y `api` saludables, `restart: unless-stopped`) en `docker-compose.yml`; test unitario en `tests/unit/scripts/heartbeat_test.py` y documentación actualizada (`README.md`, `docs/01-architecture.md`, `docs/areas/infrastructure.md`).
+
 ## 2026-11-30
 
 - Webhook de correo entrante `POST /inbound/email` (`src/app/inbound/`): configuración `INBOUND_WEBHOOK_SECRET` (obligatoria, mínimo 32 caracteres) e `INBOUND_MAX_BYTES` (`5 MiB` por defecto) en `src/app/config.py` y `.env.example`; verificación HMAC-SHA256 con ventana de ±300 s (`verify_webhook_signature`) y lectura acotada por tamaño (`413`); parseo puro con `email.policy.default`, preferencia por `text/plain`, limpieza de HTML cuando solo hay HTML, decodificación RFC 2047 y charsets, e ignorado de adjuntos (`parse_inbound_email`); tabla `inbound_emails` (`src/app/inbound/models.py`, migración `migrations/versions/b9eb30c4caf6_create_inbound_emails.py`) con `UNIQUE(user_id, message_id)` y deduplicación por `ON CONFLICT DO NOTHING`; descarte silencioso con 202 para destinatarios desconocidos/inactivos o duplicados; documentación (`docs/areas/inbound-email.md`, `docs/areas/database.md`, `docs/areas/infrastructure.md`, `docs/01-architecture.md`, `docs/README.md`, `README.md`) y tests unitarios y de integración.

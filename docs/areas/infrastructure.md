@@ -17,12 +17,33 @@ Variables de entorno leídas con pydantic-settings en `src/app/config.py`. `.env
 
 ## Docker
 
-- `Dockerfile` multi-stage: una etapa instala las dependencias con uv a partir de `uv.lock` (sin las de desarrollo) y la final copia el entorno y el código, agrega el entorno virtual al `PATH` y corre como usuario no root.
-- Dentro del contenedor los comandos se corren directo (`alembic`, `uvicorn`, `python`), sin `uv run`, para que uv no intente sincronizar las dependencias de desarrollo al arrancar.
+- `Dockerfile` multi-stage: la etapa `builder` instala las dependencias con uv a partir de `uv.lock` (sin las de desarrollo) y descarga y verifica por SHA-256 el binario de `supercronic` (`v0.2.51`). La etapa `runtime` instala `tzdata`, copia el entorno virtual, el código, `docker/` y `supercronic`, agrega el entorno virtual al `PATH` y corre como usuario no root (`app`).
+- Dentro del contenedor los comandos se corren directo (`alembic`, `uvicorn`, `python`, `supercronic`), sin `uv run`, para que uv no intente sincronizar las dependencias de desarrollo al arrancar.
 - `docker-compose.yml`:
   - `db`: PostgreSQL 17 con volumen persistente y `healthcheck` (`pg_isready`).
-  - `api`: depende de `db` en estado `healthy`, corre `alembic upgrade head` y después Uvicorn en el puerto 8000, y lee `.env`.
+  - `api`: depende de `db` en estado `healthy`, corre `alembic upgrade head` y después Uvicorn en el puerto 8000, expone `healthcheck` sobre `GET /health` con `urllib` y lee `.env`.
+  - `scheduler`: reutiliza la misma imagen de `api`, corre `supercronic /app/docker/scheduler/crontab` como usuario no root con `TZ=UTC`, depende de `db` y `api` en estado `healthy` (garantizando que las migraciones ya corrieron), lee `.env` y usa `restart: unless-stopped`.
 - El mismo compose sirve en local y en el VPS; en el VPS solo cambia el `.env`.
+
+## Scheduler
+
+Los jobs periódicos se definen en `docker/scheduler/crontab` (horarios en `UTC`) y los ejecuta `supercronic` dentro del servicio `scheduler`.
+
+- **Agregar un job**:
+  1. Crear el script en `scripts/` (manteniendo la lógica importable para testearla de forma unitaria) y probarlo en local.
+  2. Añadir la línea cron en `docker/scheduler/crontab` (por ejemplo `*/5 * * * * python scripts/heartbeat.py`).
+  3. Reconstruir la imagen (`docker compose build scheduler`) y validar la sintaxis dentro del contenedor:
+     ```bash
+     docker compose exec scheduler supercronic -test /app/docker/scheduler/crontab
+     ```
+- **Ver logs del scheduler**:
+  ```bash
+  docker compose logs -f scheduler
+  ```
+- **Ejecutar un job manualmente**:
+  ```bash
+  docker compose run --rm scheduler python scripts/heartbeat.py
+  ```
 
 ## Salud
 

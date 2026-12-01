@@ -8,7 +8,7 @@
 - Autenticación: PyJWT (access token) y pwdlib con Argon2 (contraseñas). Ver [ADR-002](decisions/ADR-002-jwt-refresh-token-rotation.md).
 - Configuración: pydantic-settings, leída de variables de entorno.
 - Calidad: ruff, mypy `--strict` y pytest (con pytest-asyncio y httpx para los tests de la API).
-- Docker: `Dockerfile` multi-stage con uv y `docker-compose.yml` con los servicios `api` y `db`.
+- Docker: `Dockerfile` multi-stage con uv y `supercronic`, y `docker-compose.yml` con los servicios `api`, `scheduler` y `db`.
 
 ## Capas y responsabilidades
 
@@ -56,9 +56,15 @@ src/app/
 └── health/
     └── api.py               Router: GET /health
 scripts/
-└── create_user.py           Alta de usuario por línea de comandos
+├── create_user.py           Alta de usuario por línea de comandos
+└── heartbeat.py             Job de prueba del scheduler (registra latido en UTC sin escribir en DB)
+docker/
+└── scheduler/
+    └── crontab              Horarios del scheduler en UTC (supercronic)
 tests/
-├── unit/app/                Espeja src/app/; sin base de datos ni red
+├── unit/
+│   ├── app/                 Espeja src/app/; sin base de datos ni red
+│   └── scripts/             Tests unitarios de scripts sin base de datos ni red
 └── integration/             API completa contra PostgreSQL real
 Dockerfile
 docker-compose.yml

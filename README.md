@@ -27,7 +27,7 @@ Paste the generated output as the value of `JWT_SECRET=` and generate a second s
 
 ## Running with Docker Compose
 
-1. Start PostgreSQL and the API (Compose waits for `db` to pass its health check and runs `alembic upgrade head` automatically before starting Uvicorn):
+1. Start PostgreSQL, the API, and the `scheduler` worker (Compose waits for `db` to pass its health check, runs `alembic upgrade head` before starting Uvicorn, waits for `api` to become healthy, and starts `supercronic` in `scheduler`):
 
    ```bash
    docker compose up -d --wait
