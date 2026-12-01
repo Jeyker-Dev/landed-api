@@ -15,6 +15,7 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "JWT_SECRET",
         "ACCESS_TOKEN_TTL_MINUTES",
         "REFRESH_TOKEN_TTL_DAYS",
+        "INBOUND_EMAIL_DOMAIN",
     ):
         monkeypatch.delenv(var, raising=False)
 
@@ -32,6 +33,7 @@ def test_settings_loads_with_required_env_and_defaults(
     assert settings.jwt_secret.get_secret_value() == VALID_JWT_SECRET
     assert settings.access_token_ttl_minutes == 15
     assert settings.refresh_token_ttl_days == 30
+    assert settings.inbound_email_domain == "in.landed.local"
 
 
 def test_settings_overrides_optional_ttls(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -40,11 +42,13 @@ def test_settings_overrides_optional_ttls(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("JWT_SECRET", VALID_JWT_SECRET)
     monkeypatch.setenv("ACCESS_TOKEN_TTL_MINUTES", "10")
     monkeypatch.setenv("REFRESH_TOKEN_TTL_DAYS", "7")
+    monkeypatch.setenv("INBOUND_EMAIL_DOMAIN", "  IN.Landed.Example  ")
 
     settings = Settings(_env_file=None)
 
     assert settings.access_token_ttl_minutes == 10
     assert settings.refresh_token_ttl_days == 7
+    assert settings.inbound_email_domain == "in.landed.example"
 
 
 def test_settings_fails_when_database_url_is_missing(
@@ -125,6 +129,20 @@ def test_get_settings_caches_instance(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
 
 
+def test_settings_fails_when_inbound_email_domain_is_blank(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _clear_settings_env(monkeypatch)
+    monkeypatch.setenv("DATABASE_URL", VALID_DATABASE_URL)
+    monkeypatch.setenv("JWT_SECRET", VALID_JWT_SECRET)
+    monkeypatch.setenv("INBOUND_EMAIL_DOMAIN", "   ")
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert "inbound_email_domain" in str(exc_info.value)
+
+
 def test_env_example_lists_all_documented_variables() -> None:
     env_example = Path(".env.example")
     assert env_example.exists()
@@ -139,6 +157,7 @@ def test_env_example_lists_all_documented_variables() -> None:
         "JWT_SECRET",
         "ACCESS_TOKEN_TTL_MINUTES",
         "REFRESH_TOKEN_TTL_DAYS",
+        "INBOUND_EMAIL_DOMAIN",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
         "POSTGRES_DB",

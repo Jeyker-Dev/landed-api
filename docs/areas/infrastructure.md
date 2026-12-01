@@ -10,6 +10,7 @@ Variables de entorno leídas con pydantic-settings en `src/app/config.py`. `.env
 | `JWT_SECRET` | (`openssl rand -hex 32`) | Obligatoria, al menos 32 caracteres; si no, la API no arranca |
 | `ACCESS_TOKEN_TTL_MINUTES` | `15` | Opcional |
 | `REFRESH_TOKEN_TTL_DAYS` | `30` | Opcional |
+| `INBOUND_EMAIL_DOMAIN` | `in.landed.local` | Opcional; dominio para las direcciones de correo entrante por usuario (`in.landed.local` por defecto, ver ADR-005 en FunWork) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `app` | Solo para el servicio `db` de compose |
 
 ## Docker
