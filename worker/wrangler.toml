@@ -1,0 +1,9 @@
+name = "landed-inbound-email"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Secrets are never stored here; set INBOUND_WEBHOOK_SECRET via:
+#   npx wrangler secret put INBOUND_WEBHOOK_SECRET
+[vars]
+LANDED_API_URL = "https://landed-api.duckdns.org"
+INBOUND_MAX_BYTES = "5242880"

@@ -73,6 +73,27 @@ def test_verify_webhook_signature_accepts_valid_signature_and_boundary_drift() -
         verify_webhook_signature(SECRET, headers, raw_body, now)
 
 
+def test_verify_webhook_signature_matches_worker_contract_vector() -> None:
+    # Shared contract vector mirrored in worker/test/index.test.ts.
+    raw_body = (
+        b'From: "Acme Recruiting" <jobs@acme.com>\r\n'
+        b"To: alice.8f3k2q1234@in.landed.local\r\n"
+        b"Subject: Oferta: Caf\xe9\r\n"
+        b"Message-ID: <contract-1@acme.com>\r\n"
+        b"Content-Type: text/plain; charset=iso-8859-1\r\n"
+        b"\r\n"
+        b"Hola caf\xe9"
+    )
+    headers = WebhookHeaders(
+        recipient="alice.8f3k2q1234@in.landed.local",
+        timestamp="1796050800",
+        signature="d220aa871bfec0e8798a3b874af7cef6da8aba54414cde2735568dc6e7092809",
+    )
+    now = datetime.fromtimestamp(1796050800, tz=UTC)
+
+    verify_webhook_signature(SECRET, headers, raw_body, now)
+
+
 @pytest.mark.parametrize("offset", [-301, 301])
 def test_verify_webhook_signature_rejects_stale_and_future_timestamps(offset: int) -> None:
     now = datetime(2026, 11, 30, 12, 0, 0, tzinfo=UTC)
