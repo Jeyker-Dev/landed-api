@@ -8,6 +8,7 @@ from app.config import Settings
 from app.main import create_app
 
 TEST_JWT_SECRET = SecretStr("test-secret-key-with-at-least-32-chars")
+TEST_INBOUND_WEBHOOK_SECRET = SecretStr("test-inbound-webhook-secret-32-chars")
 
 
 def _get_unused_port() -> int:
@@ -23,6 +24,7 @@ async def test_health_returns_ok_when_database_is_up(test_database_url: str) -> 
         _env_file=None,
         database_url=test_database_url,
         jwt_secret=TEST_JWT_SECRET,
+        inbound_webhook_secret=TEST_INBOUND_WEBHOOK_SECRET,
     )
     application = create_app(settings=settings)
 
@@ -45,6 +47,7 @@ async def test_health_returns_unavailable_when_database_is_down() -> None:
         _env_file=None,
         database_url=f"postgresql+asyncpg://app:app@127.0.0.1:{unused_port}/app_test",
         jwt_secret=TEST_JWT_SECRET,
+        inbound_webhook_secret=TEST_INBOUND_WEBHOOK_SECRET,
     )
     application = create_app(settings=settings)
 

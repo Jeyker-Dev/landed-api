@@ -11,6 +11,8 @@ Variables de entorno leídas con pydantic-settings en `src/app/config.py`. `.env
 | `ACCESS_TOKEN_TTL_MINUTES` | `15` | Opcional |
 | `REFRESH_TOKEN_TTL_DAYS` | `30` | Opcional |
 | `INBOUND_EMAIL_DOMAIN` | `in.landed.local` | Opcional; dominio para las direcciones de correo entrante por usuario (`in.landed.local` por defecto, ver ADR-005 en FunWork) |
+| `INBOUND_WEBHOOK_SECRET` | (`openssl rand -hex 32`) | Obligatoria, al menos 32 caracteres; firma HMAC-SHA256 del webhook `POST /inbound/email`. Si falta o es corta, la API no arranca |
+| `INBOUND_MAX_BYTES` | `5242880` | Opcional; tamaño máximo en bytes del MIME entrante (`5 MiB` por defecto) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `app` | Solo para el servicio `db` de compose |
 
 ## Docker

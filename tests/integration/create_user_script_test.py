@@ -16,6 +16,7 @@ from app.auth.passwords import PasswordHasher
 
 SCRIPT_PATH = Path("scripts/create_user.py")
 TEST_JWT_SECRET = "test-secret-key-with-at-least-32-chars"
+TEST_INBOUND_WEBHOOK_SECRET = "test-inbound-webhook-secret-32-chars"
 
 
 @pytest.fixture
@@ -46,6 +47,7 @@ def _run_create_user(
     env = os.environ.copy()
     env["DATABASE_URL"] = database_url
     env["JWT_SECRET"] = TEST_JWT_SECRET
+    env["INBOUND_WEBHOOK_SECRET"] = TEST_INBOUND_WEBHOOK_SECRET
     return subprocess.run(
         [sys.executable, str(SCRIPT_PATH), "--email", email],
         input=stdin_text,

@@ -21,6 +21,7 @@ async def test_lifespan_initializes_engine_and_session_factory() -> None:
         _env_file=None,
         database_url="postgresql+asyncpg://app:app@localhost:5432/app",
         jwt_secret=SecretStr("a" * 32),
+        inbound_webhook_secret=SecretStr("b" * 32),
     )
     created = create_app(settings=settings)
 
@@ -37,6 +38,7 @@ async def test_lifespan_fails_when_required_env_vars_are_missing(
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("INBOUND_WEBHOOK_SECRET", raising=False)
     get_settings.cache_clear()
     created = create_app()
 

@@ -18,6 +18,7 @@ from app.config import Settings
 from app.main import create_app
 
 TEST_JWT_SECRET = "test-secret-key-with-at-least-32-chars"
+TEST_INBOUND_WEBHOOK_SECRET = "test-inbound-webhook-secret-32-chars"
 
 
 class FakeClock:
@@ -95,6 +96,7 @@ async def test_login_returns_tokens_and_persists_refresh_hash(migrated_db_url: s
         _env_file=None,
         database_url=migrated_db_url,
         jwt_secret=SecretStr(TEST_JWT_SECRET),
+        inbound_webhook_secret=SecretStr(TEST_INBOUND_WEBHOOK_SECRET),
     )
     application = create_app(settings=settings, clock=FakeClock(fixed_now))
 
@@ -161,6 +163,7 @@ async def test_login_rejects_invalid_or_inactive_credentials_with_same_401(
         _env_file=None,
         database_url=migrated_db_url,
         jwt_secret=SecretStr(TEST_JWT_SECRET),
+        inbound_webhook_secret=SecretStr(TEST_INBOUND_WEBHOOK_SECRET),
     )
     application = create_app(settings=settings, clock=FakeClock(fixed_now))
 

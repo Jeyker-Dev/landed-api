@@ -17,6 +17,7 @@ from app.config import Settings
 from app.main import create_app
 
 TEST_JWT_SECRET = "test-secret-key-with-at-least-32-chars"
+TEST_INBOUND_WEBHOOK_SECRET = "test-inbound-webhook-secret-32-chars"
 
 
 class FakeClock:
@@ -86,6 +87,7 @@ def _make_settings(database_url: str) -> Settings:
         _env_file=None,
         database_url=database_url,
         jwt_secret=SecretStr(TEST_JWT_SECRET),
+        inbound_webhook_secret=SecretStr(TEST_INBOUND_WEBHOOK_SECRET),
     )
 
 
