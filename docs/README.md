@@ -8,6 +8,7 @@
 | [01-architecture.md](01-architecture.md) | Stack, estructura de carpetas, capas, convenciones y rutas |
 | [roadmap.md](roadmap.md) | Fases y referencias externas |
 | [areas/auth.md](areas/auth.md) | Endpoints, reglas y errores de autenticación y usuarios |
+| [areas/preferences.md](areas/preferences.md) | Endpoints `GET`/`PUT /users/me/preferences`, catálogo de stack y reglas de validación |
 | [areas/inbound-email.md](areas/inbound-email.md) | Contrato del webhook `POST /inbound/email`, firma HMAC y parseo MIME |
 | [areas/jobs.md](areas/jobs.md) | Modelo normalizado de ofertas, deduplicación y `GET /jobs` |
 | [areas/database.md](areas/database.md) | Tablas, reglas de migraciones y riesgos |

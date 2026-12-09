@@ -34,6 +34,16 @@ src/app/
 │   ├── service.py           Casos de uso: crear usuario, obtener por id/email/correo entrante
 │   ├── schemas.py           Esquemas Pydantic de entrada y salida HTTP
 │   └── api.py               Router: GET /users/me
+├── preferences/
+│   ├── catalog.py           Catálogo cerrado de stack (`STACK_CATALOG`), alias (`STACK_ALIASES`) y `normalize_stack_term`
+│   ├── domain.py            `Seniority`, `UserPreferences`, validadores/normalizadores puros y puerto `UserPreferencesRepository`
+│   ├── errors.py            `InvalidPreferences`
+│   ├── models.py            `UserPreferencesModel` (SQLAlchemy)
+│   ├── repository.py        `SqlAlchemyUserPreferencesRepository`
+│   ├── service.py           `UserPreferencesService` (lectura con defaults y reemplazo completo)
+│   ├── dependencies.py      `get_user_preferences_service`
+│   ├── schemas.py           Esquemas Pydantic `UserPreferencesUpdate` y `UserPreferencesResponse`
+│   └── api.py               Router: GET y PUT /users/me/preferences
 ├── auth/
 │   ├── domain.py            TokenPair, RefreshToken y el puerto RefreshTokenRepository
 │   ├── errors.py            InvalidCredentials, InvalidRefreshToken, RefreshTokenReused
@@ -111,10 +121,12 @@ Reglas entre capas:
 | POST | `/auth/refresh` | No (usa el refresh token) | Rota el refresh token y devuelve un par nuevo |
 | POST | `/auth/logout` | No (usa el refresh token) | Revoca la sesión del refresh token |
 | GET | `/users/me` | Bearer | Devuelve el usuario autenticado |
+| GET | `/users/me/preferences` | Bearer | Devuelve las preferencias del usuario autenticado o los valores por defecto |
+| PUT | `/users/me/preferences` | Bearer | Reemplaza el documento completo de preferencias tras normalizar y validar |
 | POST | `/inbound/email` | Firma HMAC-SHA256 | Recibe correo entrante crudo del Worker y lo guarda por usuario |
 | GET | `/jobs` | Bearer | Lista ofertas normalizadas paginadas por `posted_at` descendente (`NULLS LAST`) |
 
-El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/inbound-email.md](areas/inbound-email.md) y [areas/jobs.md](areas/jobs.md).
+El detalle de cada ruta y sus reglas está en [areas/auth.md](areas/auth.md), [areas/preferences.md](areas/preferences.md), [areas/inbound-email.md](areas/inbound-email.md) y [areas/jobs.md](areas/jobs.md).
 
 ## Decisiones
 

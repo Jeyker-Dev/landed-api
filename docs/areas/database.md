@@ -16,6 +16,19 @@ Decisión de base: [ADR-001](../decisions/ADR-001-postgresql-sqlalchemy-async.md
 | `created_at` | `TIMESTAMPTZ` | UTC |
 | `updated_at` | `TIMESTAMPTZ` | UTC |
 
+### `user_preferences`
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `user_id` | `UUID` | Clave primaria y FK a `users.id`, `ON DELETE CASCADE` |
+| `seniority` | `TEXT[]` | Arreglo de niveles (`junior`, `mid`, `senior`, `staff`, `lead`), `{}` por defecto |
+| `stack` | `TEXT[]` | Arreglo de slugs canónicos del catálogo, `{}` por defecto |
+| `time_zone` | `TEXT` | Nombre IANA válido, `NULL` si falta |
+| `min_salary` | `INTEGER` | Salario mínimo `>= 0`, `NULL` si falta; `CHECK` emparejado con `min_salary_currency` |
+| `min_salary_currency` | `CHAR(3)` | Código ISO 4217 en mayúsculas, `NULL` si falta; `CHECK` emparejado con `min_salary` |
+| `languages` | `TEXT[]` | Arreglo de códigos ISO 639-1 en minúsculas, `{}` por defecto |
+| `updated_at` | `TIMESTAMPTZ` | UTC |
+
 ### `refresh_tokens`
 
 | Columna | Tipo | Reglas |
