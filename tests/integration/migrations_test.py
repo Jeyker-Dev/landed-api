@@ -14,6 +14,7 @@ from app.db import Base
 INITIAL_REVISION = "2e215cbe92c7"
 INBOUND_LOCAL_PART_REVISION = "17b874e8517c"
 INBOUND_EMAILS_REVISION = "b9eb30c4caf6"
+JOBS_REVISION = "aea2ddc6c572"
 
 
 def _alembic_config(database_url: str) -> Config:
@@ -306,5 +307,70 @@ async def test_jobs_migration_creates_and_drops_table(
         async with engine.connect() as conn:
             tables_after = await conn.run_sync(_get_table_names)
             assert "jobs" not in tables_after
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.usefixtures("ensure_test_database")
+async def test_user_preferences_migration_creates_and_drops_table(
+    test_database_url: str,
+) -> None:
+    cfg = _alembic_config(test_database_url)
+    await asyncio.to_thread(command.downgrade, cfg, "base")
+    await asyncio.to_thread(command.upgrade, cfg, JOBS_REVISION)
+
+    engine = create_async_engine(test_database_url)
+    try:
+        async with engine.connect() as conn:
+            tables_before = await conn.run_sync(_get_table_names)
+            assert "user_preferences" not in tables_before
+
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+
+        async with engine.connect() as conn:
+            tables = await conn.run_sync(_get_table_names)
+            assert "user_preferences" in tables
+
+            cols = await conn.run_sync(_get_columns, "user_preferences")
+            assert set(cols) == {
+                "user_id",
+                "seniority",
+                "stack",
+                "time_zone",
+                "min_salary",
+                "min_salary_currency",
+                "languages",
+                "updated_at",
+            }
+            assert cols["user_id"]["nullable"] is False
+            assert cols["seniority"]["nullable"] is False
+            assert cols["stack"]["nullable"] is False
+            assert cols["time_zone"]["nullable"] is True
+            assert cols["min_salary"]["nullable"] is True
+            assert cols["min_salary_currency"]["nullable"] is True
+            assert cols["languages"]["nullable"] is False
+            assert cols["updated_at"]["nullable"] is False
+
+            pk = await conn.run_sync(lambda c: inspect(c).get_pk_constraint("user_preferences"))
+            assert pk["constrained_columns"] == ["user_id"]
+
+            fks = await conn.run_sync(lambda c: inspect(c).get_foreign_keys("user_preferences"))
+            assert len(fks) == 1
+            assert fks[0]["referred_table"] == "users"
+            assert fks[0]["referred_columns"] == ["id"]
+            assert fks[0]["constrained_columns"] == ["user_id"]
+            assert fks[0]["options"].get("ondelete") == "CASCADE"
+
+            checks = await conn.run_sync(
+                lambda c: inspect(c).get_check_constraints("user_preferences")
+            )
+            check_names = {ck["name"] for ck in checks}
+            assert "ck_user_preferences_salary_pair" in check_names
+
+        await asyncio.to_thread(command.downgrade, cfg, JOBS_REVISION)
+
+        async with engine.connect() as conn:
+            tables_after = await conn.run_sync(_get_table_names)
+            assert "user_preferences" not in tables_after
     finally:
         await engine.dispose()

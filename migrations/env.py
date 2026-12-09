@@ -11,9 +11,10 @@ from app.config import get_settings
 from app.db import Base
 from app.inbound.models import InboundEmailModel
 from app.jobs.models import JobModel
+from app.preferences.models import UserPreferencesModel
 from app.users.models import UserModel
 
-_MODELS = (UserModel, RefreshTokenModel, InboundEmailModel, JobModel)
+_MODELS = (UserModel, RefreshTokenModel, InboundEmailModel, JobModel, UserPreferencesModel)
 
 config = context.config
 
