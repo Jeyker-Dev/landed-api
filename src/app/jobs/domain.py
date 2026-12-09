@@ -104,6 +104,8 @@ class JobRepository(Protocol):
 
     async def list_jobs(self, limit: int = 20, offset: int = 0) -> JobPage: ...
 
+    async def list_all(self) -> list[Job]: ...
+
 
 @runtime_checkable
 class JobSource(Protocol):

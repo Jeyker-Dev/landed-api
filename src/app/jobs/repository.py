@@ -149,3 +149,13 @@ class SqlAlchemyJobRepository:
         )
         rows = (await self._session.execute(items_stmt)).scalars().all()
         return JobPage(items=[_to_domain(row) for row in rows], total=total)
+
+    async def list_all(self) -> list[Job]:
+        """Return every stored job ordered by posted_at DESC NULLS LAST."""
+        stmt = select(JobModel).order_by(
+            JobModel.posted_at.desc().nulls_last(),
+            JobModel.fetched_at.desc(),
+            JobModel.id.asc(),
+        )
+        rows = (await self._session.execute(stmt)).scalars().all()
+        return [_to_domain(row) for row in rows]

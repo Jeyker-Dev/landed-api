@@ -10,6 +10,7 @@ from app.auth.passwords import PasswordHasher
 from app.clock import Clock, SystemClock
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
+from app.feed.api import router as feed_router
 from app.health.api import router as health_router
 from app.inbound.api import router as inbound_router
 from app.inbound.errors import InvalidEmailPayload, InvalidWebhookSignature
@@ -91,6 +92,7 @@ def create_app(
     application.include_router(preferences_router)
     application.include_router(inbound_router)
     application.include_router(jobs_router)
+    application.include_router(feed_router)
     return application
 
 
