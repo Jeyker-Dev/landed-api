@@ -14,6 +14,8 @@ from app.health.api import router as health_router
 from app.inbound.api import router as inbound_router
 from app.inbound.errors import InvalidEmailPayload, InvalidWebhookSignature
 from app.jobs.api import router as jobs_router
+from app.preferences.api import router as preferences_router
+from app.preferences.errors import InvalidPreferences
 from app.users.api import router as users_router
 
 
@@ -46,6 +48,13 @@ async def _handle_invalid_email_payload(_request: Request, _exc: Exception) -> J
     )
 
 
+async def _handle_invalid_preferences(_request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": str(exc)},
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     clock: Clock | None = None,
@@ -75,9 +84,11 @@ def create_app(
     application.add_exception_handler(RefreshTokenReused, _handle_invalid_refresh_token)
     application.add_exception_handler(InvalidWebhookSignature, _handle_invalid_webhook_signature)
     application.add_exception_handler(InvalidEmailPayload, _handle_invalid_email_payload)
+    application.add_exception_handler(InvalidPreferences, _handle_invalid_preferences)
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(users_router)
+    application.include_router(preferences_router)
     application.include_router(inbound_router)
     application.include_router(jobs_router)
     return application
