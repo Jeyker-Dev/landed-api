@@ -506,3 +506,37 @@ def test_load_job_boards_config_raises_on_missing_file(tmp_path: Path) -> None:
 
     with pytest.raises(JobBoardsConfigError, match="does_not_exist.toml"):
         load_job_boards_config(missing)
+
+
+@pytest.mark.asyncio
+async def test_greenhouse_remote_filter_rejects_onsite_titles_containing_remote() -> None:
+    def _job(job_id: int, title: str, location: str | None) -> dict[str, object]:
+        return {
+            "id": job_id,
+            "title": title,
+            "absolute_url": f"https://job-boards.greenhouse.io/gitlab/jobs/{job_id}",
+            "location": None if location is None else {"name": location},
+        }
+
+    payload = {
+        "jobs": [
+            _job(1, "Remote Sensing Scientist", "Boston, MA"),
+            _job(2, "Remote Sensing Scientist", "Remote - Germany"),
+            _job(3, "Engineer", "Americas (Remote)"),
+            _job(4, "Engineer", "US, Remote"),
+            _job(5, "Engineer (Remote)", None),
+            _job(6, "Engineer", "Berlin, Germany"),
+            _job(7, "Engineer", "Remote Sensing Lab, Berlin"),
+        ]
+    }
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    fixed_now = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        source = GreenhouseSource("gitlab", "GitLab", client=client, clock=_FixedClock(fixed_now))
+        jobs = await source.fetch()
+
+    assert [job.external_id for job in jobs] == ["2", "3", "4", "5"]
+    assert source.last_skipped_non_remote == 3

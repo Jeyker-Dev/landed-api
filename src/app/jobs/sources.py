@@ -597,10 +597,19 @@ def _extract_greenhouse_tags(value: object) -> list[str]:
     return tags
 
 
+# "Remote" as its own location token: "Remote", "Remote - Germany",
+# "Americas (Remote)", "US, Remote". Rejects "Remote Sensing" in a city.
+_GREENHOUSE_REMOTE_LOCATION = re.compile(
+    r"(?:^|[(\-–,/])\s*remote\s*(?:$|[)\-–,/(])", re.IGNORECASE
+)
+# Title fallback only when no location is given: "Engineer (Remote)", "Engineer - Remote".
+_GREENHOUSE_REMOTE_TITLE_SUFFIX = re.compile(r"[(\-–,]\s*remote\)?\s*$", re.IGNORECASE)
+
+
 def _is_greenhouse_remote(title: str, location: str | None) -> bool:
-    if "remote" in title.lower():
-        return True
-    return location is not None and "remote" in location.lower()
+    if location is not None:
+        return _GREENHOUSE_REMOTE_LOCATION.search(location) is not None
+    return _GREENHOUSE_REMOTE_TITLE_SUFFIX.search(title) is not None
 
 
 def _parse_epoch_ms_utc(value: object) -> datetime | None:
