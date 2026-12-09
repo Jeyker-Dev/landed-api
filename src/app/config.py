@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     inbound_email_domain: str = Field(default="in.landed.local", min_length=1)
     inbound_webhook_secret: SecretStr = Field(min_length=32)
     inbound_max_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
+    job_boards_file: str = Field(default="config/job_boards.toml", min_length=1)
 
     @field_validator("inbound_email_domain")
     @classmethod
@@ -27,6 +28,14 @@ class Settings(BaseSettings):
         normalized = value.strip().lower()
         if not normalized:
             raise ValueError("inbound_email_domain must not be empty")
+        return normalized
+
+    @field_validator("job_boards_file")
+    @classmethod
+    def _normalize_job_boards_file(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("job_boards_file must not be empty")
         return normalized
 
     @field_validator("inbound_webhook_secret")

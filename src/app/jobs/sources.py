@@ -1,8 +1,14 @@
+import html
 import importlib.metadata
 import logging
+import math
+import os
 import re
+import tomllib
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 
@@ -14,10 +20,16 @@ logger = logging.getLogger(__name__)
 
 REMOTIVE_API_URL = "https://remotive.com/api/remote-jobs"
 REMOTEOK_API_URL = "https://remoteok.com/api"
+GREENHOUSE_API_BASE_URL = "https://boards-api.greenhouse.io/v1/boards"
+LEVER_API_BASE_URL = "https://api.lever.co/v0/postings"
+DEFAULT_JOB_BOARDS_FILE = Path("config/job_boards.toml")
+JOB_BOARDS_ENV_VAR = "JOB_BOARDS_FILE"
 DEFAULT_HTTP_TIMEOUT_SECONDS = 20.0
 PROJECT_URL = "https://landed-api.duckdns.org"
 MIN_ANNUAL_SALARY = 1000
 _THOUSAND_MULTIPLIER = 1000
+_MS_PER_SECOND = 1000.0
+_CURRENCY_CODE_LENGTH = 3
 
 _CURRENCY_SYMBOL_MAP: dict[str, str] = {
     "$": "USD",
@@ -404,4 +416,440 @@ class RemoteOkSource:
                 logger.warning("Skipping invalid Remote OK job id=%r", raw_item.get("id"))
                 continue
             jobs.append(mapped)
+        return jobs
+
+
+class JobBoardsConfigError(ValueError):
+    """Raised when the job boards configuration file is missing or invalid."""
+
+
+@dataclass(frozen=True, slots=True)
+class GreenhouseBoardConfig:
+    """Configured Greenhouse job board entry."""
+
+    board_token: str
+    company: str
+
+
+@dataclass(frozen=True, slots=True)
+class LeverBoardConfig:
+    """Configured Lever job board entry."""
+
+    site: str
+    company: str
+
+
+@dataclass(frozen=True, slots=True)
+class JobBoardsConfig:
+    """Validated company job board entries grouped by ATS provider."""
+
+    greenhouse: tuple[GreenhouseBoardConfig, ...] = ()
+    lever: tuple[LeverBoardConfig, ...] = ()
+
+
+def _resolve_job_boards_path(boards_file: str | Path | None) -> Path:
+    if boards_file is not None:
+        if isinstance(boards_file, Path):
+            return boards_file
+        stripped = boards_file.strip()
+        if not stripped:
+            raise JobBoardsConfigError(f"{JOB_BOARDS_ENV_VAR} must not be empty")
+        return Path(stripped)
+
+    env_path = os.environ.get(JOB_BOARDS_ENV_VAR)
+    if env_path is not None:
+        stripped = env_path.strip()
+        if not stripped:
+            raise JobBoardsConfigError(f"{JOB_BOARDS_ENV_VAR} must not be empty")
+        return Path(stripped)
+    return DEFAULT_JOB_BOARDS_FILE
+
+
+def _parse_single_board_entry(
+    entry: object,
+    *,
+    section: str,
+    index: int,
+    key_field: str,
+    path: Path,
+) -> tuple[str, str]:
+    if not isinstance(entry, Mapping):
+        raise JobBoardsConfigError(
+            f"Invalid job boards config '{path}': {section}[{index}] must be a table"
+        )
+    allowed_keys = {key_field, "company"}
+    unknown_keys = set(entry.keys()) - allowed_keys
+    if unknown_keys:
+        joined = ", ".join(sorted(unknown_keys))
+        raise JobBoardsConfigError(
+            f"Invalid job boards config '{path}': {section}[{index}] unexpected key(s): {joined}"
+        )
+    identifier = _clean_optional_text(entry.get(key_field))
+    company = _clean_optional_text(entry.get("company"))
+    if identifier is None or company is None:
+        raise JobBoardsConfigError(
+            f"Invalid job boards config '{path}': {section}[{index}] requires non-empty "
+            f"'{key_field}' and 'company'"
+        )
+    return identifier, company
+
+
+def _parse_board_entries(
+    raw_entries: object,
+    *,
+    section: str,
+    key_field: str,
+    path: Path,
+) -> list[tuple[str, str]]:
+    if raw_entries is None:
+        return []
+    if not isinstance(raw_entries, list):
+        raise JobBoardsConfigError(
+            f"Invalid job boards config '{path}': '{section}' must be an array of tables"
+        )
+    seen_keys: set[str] = set()
+    parsed: list[tuple[str, str]] = []
+    for index, entry in enumerate(raw_entries):
+        identifier, company = _parse_single_board_entry(
+            entry,
+            section=section,
+            index=index,
+            key_field=key_field,
+            path=path,
+        )
+        normalized = identifier.lower()
+        if normalized in seen_keys:
+            raise JobBoardsConfigError(
+                f"Invalid job boards config '{path}': duplicate {section} {key_field} "
+                f"'{identifier}'"
+            )
+        seen_keys.add(normalized)
+        parsed.append((identifier, company))
+    return parsed
+
+
+def load_job_boards_config(boards_file: str | Path | None = None) -> JobBoardsConfig:
+    """Load and validate Greenhouse and Lever company boards from a TOML file."""
+    path = _resolve_job_boards_path(boards_file)
+    if not path.is_file():
+        raise JobBoardsConfigError(f"Job boards config file not found: {path}")
+
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+        payload = tomllib.loads(raw_text)
+    except OSError as exc:
+        raise JobBoardsConfigError(f"Could not read job boards config '{path}': {exc}") from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise JobBoardsConfigError(f"Invalid TOML in job boards config '{path}': {exc}") from exc
+
+    unknown_sections = set(payload.keys()) - {"greenhouse", "lever"}
+    if unknown_sections:
+        joined = ", ".join(sorted(unknown_sections))
+        raise JobBoardsConfigError(
+            f"Invalid job boards config '{path}': unexpected section(s): {joined}"
+        )
+
+    greenhouse_entries = _parse_board_entries(
+        payload.get("greenhouse"),
+        section="greenhouse",
+        key_field="board_token",
+        path=path,
+    )
+    lever_entries = _parse_board_entries(
+        payload.get("lever"),
+        section="lever",
+        key_field="site",
+        path=path,
+    )
+    return JobBoardsConfig(
+        greenhouse=tuple(
+            GreenhouseBoardConfig(board_token=token, company=company)
+            for token, company in greenhouse_entries
+        ),
+        lever=tuple(
+            LeverBoardConfig(site=site, company=company) for site, company in lever_entries
+        ),
+    )
+
+
+def _clean_escaped_description(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    return _clean_description(html.unescape(value))
+
+
+def _extract_greenhouse_location(value: object) -> str | None:
+    if not isinstance(value, Mapping):
+        return None
+    return _clean_optional_text(value.get("name"))
+
+
+def _extract_greenhouse_tags(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    tags: list[str] = []
+    for dept in value:
+        if not isinstance(dept, Mapping):
+            continue
+        dept_name = _clean_optional_text(dept.get("name"))
+        if dept_name is not None and dept_name not in tags:
+            tags.append(dept_name)
+    return tags
+
+
+def _is_greenhouse_remote(title: str, location: str | None) -> bool:
+    if "remote" in title.lower():
+        return True
+    return location is not None and "remote" in location.lower()
+
+
+def _parse_epoch_ms_utc(value: object) -> datetime | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    milliseconds: float | None = None
+    if isinstance(value, (int, float)):
+        milliseconds = float(value)
+    elif isinstance(value, str) and value.strip():
+        try:
+            milliseconds = float(value.strip())
+        except ValueError:
+            return None
+    if milliseconds is None or not math.isfinite(milliseconds):
+        return None
+    return _parse_epoch_utc(milliseconds / _MS_PER_SECOND)
+
+
+def _extract_lever_tags(categories: Mapping[str, object]) -> list[str]:
+    tags: list[str] = []
+    for key in ("team", "commitment"):
+        tag = _clean_optional_text(categories.get(key))
+        if tag is not None and tag not in tags:
+            tags.append(tag)
+    return tags
+
+
+def _extract_lever_salary(value: object) -> tuple[int | None, int | None, str | None]:
+    if not isinstance(value, Mapping):
+        return None, None, None
+    salary_min = _parse_positive_salary(value.get("min"))
+    salary_max = _parse_positive_salary(value.get("max"))
+    if salary_min is None and salary_max is None:
+        return None, None, None
+    raw_currency = _clean_optional_text(value.get("currency"))
+    currency = (
+        raw_currency.upper()
+        if raw_currency is not None
+        and len(raw_currency) == _CURRENCY_CODE_LENGTH
+        and raw_currency.isalpha()
+        else None
+    )
+    return salary_min, salary_max, currency
+
+
+class GreenhouseSource:
+    """Adapter fetching and normalizing remote jobs from a Greenhouse board."""
+
+    source_name: str = "greenhouse"
+
+    def __init__(
+        self,
+        board_token: str,
+        company: str,
+        *,
+        client: httpx.AsyncClient | None = None,
+        clock: Clock | None = None,
+        base_url: str = GREENHOUSE_API_BASE_URL,
+    ) -> None:
+        cleaned_token = board_token.strip()
+        cleaned_company = company.strip()
+        if not cleaned_token:
+            raise ValueError("Greenhouse board_token must not be empty")
+        if not cleaned_company:
+            raise ValueError("Greenhouse company must not be empty")
+
+        self._board_token = cleaned_token
+        self._company = cleaned_company
+        self.name = f"{self.source_name}:{cleaned_token}"
+        self._client = client
+        self._clock = clock or SystemClock()
+        self._url = f"{base_url.rstrip('/')}/{cleaned_token}/jobs?content=true"
+        self.timeout_seconds = DEFAULT_HTTP_TIMEOUT_SECONDS
+        self._user_agent = build_user_agent()
+        self.last_skipped_non_remote = 0
+
+    def _map_item(self, item: Mapping[str, object], fetched_at: datetime) -> JobIn | None:
+        external_id = _clean_required_str(item.get("id"))
+        url = _clean_required_text(item.get("absolute_url"))
+        title = _clean_required_text(item.get("title"))
+        if external_id is None or url is None or title is None:
+            return None
+
+        location = _extract_greenhouse_location(item.get("location"))
+        return JobIn(
+            source=self.source_name,
+            external_id=external_id,
+            url=url,
+            title=title,
+            company=self._company,
+            description=_clean_escaped_description(item.get("content")),
+            location=location,
+            remote_scope=location,
+            salary_min=None,
+            salary_max=None,
+            salary_currency=None,
+            tags=_extract_greenhouse_tags(item.get("departments")),
+            posted_at=_parse_iso_utc(item.get("updated_at")),
+            fetched_at=fetched_at,
+        )
+
+    async def fetch(self) -> list[JobIn]:
+        """Fetch and normalize remote job offers from the configured Greenhouse board."""
+        payload = await _fetch_json(
+            self._url,
+            client=self._client,
+            timeout_seconds=self.timeout_seconds,
+            user_agent=self._user_agent,
+        )
+        if not isinstance(payload, Mapping) or not isinstance(payload.get("jobs"), list):
+            raise ValueError(
+                f"Unexpected Greenhouse response payload for board={self._board_token}"
+            )
+
+        fetched_at = self._clock.now()
+        jobs: list[JobIn] = []
+        skipped_non_remote = 0
+        for raw_item in payload["jobs"]:
+            if not isinstance(raw_item, Mapping):
+                logger.warning("Skipping non-object Greenhouse entry board=%s", self._board_token)
+                continue
+            mapped = self._map_item(raw_item, fetched_at)
+            if mapped is None:
+                logger.warning(
+                    "Skipping invalid Greenhouse job board=%s id=%r",
+                    self._board_token,
+                    raw_item.get("id"),
+                )
+                continue
+            if not _is_greenhouse_remote(mapped.title, mapped.location):
+                skipped_non_remote += 1
+                continue
+            jobs.append(mapped)
+
+        self.last_skipped_non_remote = skipped_non_remote
+        if skipped_non_remote > 0:
+            logger.debug(
+                "Filtered %d non-remote jobs from %s",
+                skipped_non_remote,
+                self.name,
+            )
+        return jobs
+
+
+class LeverSource:
+    """Adapter fetching and normalizing remote jobs from a Lever postings site."""
+
+    source_name: str = "lever"
+
+    def __init__(
+        self,
+        site: str,
+        company: str,
+        *,
+        client: httpx.AsyncClient | None = None,
+        clock: Clock | None = None,
+        base_url: str = LEVER_API_BASE_URL,
+    ) -> None:
+        cleaned_site = site.strip()
+        cleaned_company = company.strip()
+        if not cleaned_site:
+            raise ValueError("Lever site must not be empty")
+        if not cleaned_company:
+            raise ValueError("Lever company must not be empty")
+
+        self._site = cleaned_site
+        self._company = cleaned_company
+        self.name = f"{self.source_name}:{cleaned_site}"
+        self._client = client
+        self._clock = clock or SystemClock()
+        self._url = f"{base_url.rstrip('/')}/{cleaned_site}?mode=json"
+        self.timeout_seconds = DEFAULT_HTTP_TIMEOUT_SECONDS
+        self._user_agent = build_user_agent()
+        self.last_skipped_non_remote = 0
+
+    def _map_item(self, item: Mapping[str, object], fetched_at: datetime) -> JobIn | None:
+        external_id = _clean_required_str(item.get("id"))
+        url = _clean_required_text(item.get("hostedUrl"))
+        title = _clean_required_text(item.get("text"))
+        if external_id is None or url is None or title is None:
+            return None
+
+        raw_categories = item.get("categories")
+        categories: Mapping[str, object] = (
+            raw_categories if isinstance(raw_categories, Mapping) else {}
+        )
+        location = _clean_optional_text(categories.get("location"))
+        workplace_type = (_clean_optional_text(item.get("workplaceType")) or "").lower()
+        remote_scope = f"{workplace_type}: {location}" if location is not None else workplace_type
+
+        description = _clean_optional_text(item.get("descriptionPlain"))
+        if description is None:
+            description = _clean_description(item.get("description"))
+
+        salary_min, salary_max, salary_currency = _extract_lever_salary(item.get("salaryRange"))
+        return JobIn(
+            source=self.source_name,
+            external_id=external_id,
+            url=url,
+            title=title,
+            company=self._company,
+            description=description,
+            location=location,
+            remote_scope=remote_scope or None,
+            salary_min=salary_min,
+            salary_max=salary_max,
+            salary_currency=salary_currency,
+            tags=_extract_lever_tags(categories),
+            posted_at=_parse_epoch_ms_utc(item.get("createdAt")),
+            fetched_at=fetched_at,
+        )
+
+    async def fetch(self) -> list[JobIn]:
+        """Fetch and normalize remote job offers from the configured Lever site."""
+        payload = await _fetch_json(
+            self._url,
+            client=self._client,
+            timeout_seconds=self.timeout_seconds,
+            user_agent=self._user_agent,
+        )
+        if not isinstance(payload, list):
+            raise ValueError(f"Unexpected Lever response payload for site={self._site}")
+
+        fetched_at = self._clock.now()
+        jobs: list[JobIn] = []
+        skipped_non_remote = 0
+        for raw_item in payload:
+            if not isinstance(raw_item, Mapping):
+                logger.warning("Skipping non-object Lever entry site=%s", self._site)
+                continue
+            mapped = self._map_item(raw_item, fetched_at)
+            if mapped is None:
+                logger.warning(
+                    "Skipping invalid Lever job site=%s id=%r",
+                    self._site,
+                    raw_item.get("id"),
+                )
+                continue
+            workplace_type = _clean_optional_text(raw_item.get("workplaceType"))
+            if workplace_type is None or workplace_type.lower() != "remote":
+                skipped_non_remote += 1
+                continue
+            jobs.append(mapped)
+
+        self.last_skipped_non_remote = skipped_non_remote
+        if skipped_non_remote > 0:
+            logger.debug(
+                "Filtered %d non-remote jobs from %s",
+                skipped_non_remote,
+                self.name,
+            )
         return jobs

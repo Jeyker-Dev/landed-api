@@ -8,7 +8,18 @@ import httpx
 import pytest
 
 from app.jobs.domain import JobIn, JobSource
-from app.jobs.sources import RemoteOkSource, RemotiveSource, parse_remotive_salary
+from app.jobs.sources import (
+    GreenhouseBoardConfig,
+    GreenhouseSource,
+    JobBoardsConfig,
+    JobBoardsConfigError,
+    LeverBoardConfig,
+    LeverSource,
+    RemoteOkSource,
+    RemotiveSource,
+    load_job_boards_config,
+    parse_remotive_salary,
+)
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures" / "jobs"
 
@@ -227,12 +238,20 @@ async def test_sources_raise_on_http_error_or_bad_json() -> None:
             await RemotiveSource(client=err_client).fetch()
         with pytest.raises(httpx.HTTPStatusError):
             await RemoteOkSource(client=err_client).fetch()
+        with pytest.raises(httpx.HTTPStatusError):
+            await GreenhouseSource("gitlab", "GitLab", client=err_client).fetch()
+        with pytest.raises(httpx.HTTPStatusError):
+            await LeverSource("spotify", "Spotify", client=err_client).fetch()
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(bad_json_handler)) as json_client:
         with pytest.raises(ValueError):
             await RemotiveSource(client=json_client).fetch()
         with pytest.raises(ValueError):
             await RemoteOkSource(client=json_client).fetch()
+        with pytest.raises(ValueError):
+            await GreenhouseSource("gitlab", "GitLab", client=json_client).fetch()
+        with pytest.raises(ValueError):
+            await LeverSource("spotify", "Spotify", client=json_client).fetch()
 
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(wrong_shape_handler)
@@ -241,6 +260,10 @@ async def test_sources_raise_on_http_error_or_bad_json() -> None:
             await RemotiveSource(client=shape_client).fetch()
         with pytest.raises(ValueError):
             await RemoteOkSource(client=shape_client).fetch()
+        with pytest.raises(ValueError):
+            await GreenhouseSource("gitlab", "GitLab", client=shape_client).fetch()
+        with pytest.raises(ValueError):
+            await LeverSource("spotify", "Spotify", client=shape_client).fetch()
 
 
 async def test_remoteok_partial_salary_keeps_usd_and_nulls_zero_bound() -> None:
@@ -268,3 +291,218 @@ async def test_remoteok_partial_salary_keeps_usd_and_nulls_zero_bound() -> None:
     assert jobs[0].salary_min == 110000
     assert jobs[0].salary_max is None
     assert jobs[0].salary_currency == "USD"
+
+
+async def test_greenhouse_source_maps_fields_unescapes_html_and_filters_non_remote(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = json.loads((FIXTURES_DIR / "greenhouse.json").read_text(encoding="utf-8"))
+    captured_requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_requests.append(request)
+        return httpx.Response(200, json=payload)
+
+    fixed_now = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        source = GreenhouseSource("gitlab", "GitLab", client=client, clock=_FixedClock(fixed_now))
+        assert isinstance(source, JobSource)
+        assert source.name == "greenhouse:gitlab"
+
+        with caplog.at_level(logging.INFO, logger="app.jobs"):
+            jobs = await source.fetch()
+
+    assert len(captured_requests) == 1
+    assert (
+        str(captured_requests[0].url)
+        == "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true"
+    )
+    assert captured_requests[0].headers["user-agent"] == _expected_user_agent()
+    assert captured_requests[0].extensions["timeout"] == {
+        "connect": 20.0,
+        "read": 20.0,
+        "write": 20.0,
+        "pool": 20.0,
+    }
+    assert source.timeout_seconds == 20.0
+    assert source.last_skipped_non_remote == 1
+
+    assert len(jobs) == 2
+    first, second = jobs
+
+    assert first == JobIn(
+        source="greenhouse",
+        external_id="8771512002",
+        url="https://job-boards.greenhouse.io/gitlab/jobs/8771512002",
+        title="Senior Backend Engineer",
+        company="GitLab",
+        description="Build scalable systems & APIs.\nPython & PostgreSQL",
+        location="Remote, Americas",
+        remote_scope="Remote, Americas",
+        salary_min=None,
+        salary_max=None,
+        salary_currency=None,
+        tags=["Engineering", "Platform"],
+        posted_at=datetime(2026, 11, 30, 16, 30, tzinfo=UTC),
+        fetched_at=fixed_now,
+    )
+    assert "<" not in (first.description or "")
+    assert "evil()" not in (first.description or "")
+
+    assert second == JobIn(
+        source="greenhouse",
+        external_id="8771512003",
+        url="https://job-boards.greenhouse.io/gitlab/jobs/8771512003",
+        title="Staff Security Engineer (Remote)",
+        company="GitLab",
+        description=None,
+        location=None,
+        remote_scope=None,
+        salary_min=None,
+        salary_max=None,
+        salary_currency=None,
+        tags=[],
+        posted_at=None,
+        fetched_at=fixed_now,
+    )
+
+    records = [r for r in caplog.records if r.levelno >= logging.INFO]
+    assert len(records) == 1
+    assert records[0].levelno == logging.WARNING
+    assert "999004" in records[0].message
+    assert "8771512004" not in records[0].message
+
+
+async def test_lever_source_maps_fields_falls_back_to_html_and_filters_non_remote(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    payload = json.loads((FIXTURES_DIR / "lever.json").read_text(encoding="utf-8"))
+    captured_requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_requests.append(request)
+        return httpx.Response(200, json=payload)
+
+    fixed_now = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        source = LeverSource("spotify", "Spotify", client=client, clock=_FixedClock(fixed_now))
+        assert isinstance(source, JobSource)
+        assert source.name == "lever:spotify"
+
+        with caplog.at_level(logging.INFO, logger="app.jobs"):
+            jobs = await source.fetch()
+
+    assert len(captured_requests) == 1
+    assert str(captured_requests[0].url) == "https://api.lever.co/v0/postings/spotify?mode=json"
+    assert captured_requests[0].headers["user-agent"] == _expected_user_agent()
+    assert captured_requests[0].extensions["timeout"] == {
+        "connect": 20.0,
+        "read": 20.0,
+        "write": 20.0,
+        "pool": 20.0,
+    }
+    assert source.timeout_seconds == 20.0
+    assert source.last_skipped_non_remote == 1
+
+    assert len(jobs) == 2
+    first, second = jobs
+
+    assert first == JobIn(
+        source="lever",
+        external_id="35cbe2ef-d92b-40cf-84c2-c51d8647782c",
+        url="https://jobs.lever.co/spotify/35cbe2ef-d92b-40cf-84c2-c51d8647782c",
+        title="Senior Product Engineer",
+        company="Spotify",
+        description="Lead backend architecture & developer tooling.",
+        location="United States",
+        remote_scope="remote: United States",
+        salary_min=140000,
+        salary_max=180000,
+        salary_currency="USD",
+        tags=["Engineering", "Full-time"],
+        posted_at=datetime.fromtimestamp(1764504000.0, tz=UTC),
+        fetched_at=fixed_now,
+    )
+
+    assert second == JobIn(
+        source="lever",
+        external_id="a1b2c3d4-1111-2222-3333-444455556666",
+        url="https://jobs.lever.co/spotify/a1b2c3d4-1111-2222-3333-444455556666",
+        title="Data Infrastructure Engineer",
+        company="Spotify",
+        description="Own streaming pipelines & storage.",
+        location=None,
+        remote_scope="remote",
+        salary_min=None,
+        salary_max=None,
+        salary_currency=None,
+        tags=["Data"],
+        posted_at=datetime.fromtimestamp(1764417600.5, tz=UTC),
+        fetched_at=fixed_now,
+    )
+    assert ".hidden" not in (second.description or "")
+
+    records = [r for r in caplog.records if r.levelno >= logging.INFO]
+    assert len(records) == 1
+    assert records[0].levelno == logging.WARNING
+    assert "bad-lever-1" in records[0].message
+    assert "77778888" not in records[0].message
+
+
+def test_load_job_boards_config_loads_versioned_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("JOB_BOARDS_FILE", raising=False)
+    config = load_job_boards_config()
+
+    assert isinstance(config, JobBoardsConfig)
+    assert len(config.greenhouse) >= 2
+    assert len(config.lever) >= 2
+    assert GreenhouseBoardConfig(board_token="gitlab", company="GitLab") in config.greenhouse
+
+
+def test_load_job_boards_config_overrides_via_env(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    custom = tmp_path / "custom_boards.toml"
+    custom.write_text(
+        '[[greenhouse]]\nboard_token = "acme"\ncompany = "Acme Corp"\n\n'
+        '[[lever]]\nsite = "beta"\ncompany = "Beta Labs"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("JOB_BOARDS_FILE", str(custom))
+
+    config = load_job_boards_config()
+
+    assert config == JobBoardsConfig(
+        greenhouse=(GreenhouseBoardConfig(board_token="acme", company="Acme Corp"),),
+        lever=(LeverBoardConfig(site="beta", company="Beta Labs"),),
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "not = [valid toml",
+        "[greenhouse]\nboard_token = 'a'\ncompany = 'A'\n",
+        '[[greenhouse]]\nboard_token = ""\ncompany = "Acme"\n',
+        '[[greenhouse]]\nsite = "acme"\ncompany = "Acme"\n',
+        '[[lever]]\nsite = "beta"\n',
+        '[[unknown]]\nfoo = "bar"\n',
+    ],
+)
+def test_load_job_boards_config_raises_on_invalid_content(
+    tmp_path: Path,
+    content: str,
+) -> None:
+    bad_file = tmp_path / "bad.toml"
+    bad_file.write_text(content, encoding="utf-8")
+
+    with pytest.raises(JobBoardsConfigError):
+        load_job_boards_config(bad_file)
+
+
+def test_load_job_boards_config_raises_on_missing_file(tmp_path: Path) -> None:
+    missing = tmp_path / "does_not_exist.toml"
+
+    with pytest.raises(JobBoardsConfigError, match="does_not_exist.toml"):
+        load_job_boards_config(missing)

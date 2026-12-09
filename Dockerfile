@@ -45,6 +45,7 @@ COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app migrations ./migrations
 COPY --chown=app:app scripts ./scripts
 COPY --chown=app:app docker ./docker
+COPY --chown=app:app config ./config
 COPY --chown=app:app src ./src
 
 ENV PATH="/app/.venv/bin:$PATH"

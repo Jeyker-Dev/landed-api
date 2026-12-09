@@ -1,0 +1,52 @@
+[
+  {
+    "id": "35cbe2ef-d92b-40cf-84c2-c51d8647782c",
+    "text": "  Senior Product Engineer  ",
+    "hostedUrl": "  https://jobs.lever.co/spotify/35cbe2ef-d92b-40cf-84c2-c51d8647782c  ",
+    "workplaceType": "remote",
+    "createdAt": 1764504000000,
+    "categories": {
+      "location": "  United States  ",
+      "team": "  Engineering  ",
+      "commitment": "  Full-time  "
+    },
+    "descriptionPlain": "  Lead backend architecture & developer tooling.  ",
+    "description": "<p>HTML ignored when descriptionPlain is present.</p>",
+    "salaryRange": {
+      "min": 140000,
+      "max": 180000,
+      "currency": "usd",
+      "interval": "per-year-salary"
+    }
+  },
+  {
+    "id": "a1b2c3d4-1111-2222-3333-444455556666",
+    "text": "Data Infrastructure Engineer",
+    "hostedUrl": "https://jobs.lever.co/spotify/a1b2c3d4-1111-2222-3333-444455556666",
+    "workplaceType": "remote",
+    "createdAt": 1764417600500,
+    "categories": {
+      "team": "Data"
+    },
+    "description": "<div><p>Own <strong>streaming</strong> pipelines &amp; storage.</p><style>.hidden { display: none; }</style></div>"
+  },
+  {
+    "id": "77778888-aaaa-bbbb-cccc-ddddeeeeffff",
+    "text": "NYC Studio Manager (Remote team)",
+    "hostedUrl": "https://jobs.lever.co/spotify/77778888-aaaa-bbbb-cccc-ddddeeeeffff",
+    "workplaceType": "hybrid",
+    "createdAt": 1764331200000,
+    "categories": {
+      "location": "New York, NY",
+      "team": "Operations",
+      "commitment": "Full-time"
+    },
+    "descriptionPlain": "Hybrid role based in New York."
+  },
+  {
+    "id": "bad-lever-1",
+    "text": "   ",
+    "hostedUrl": "https://jobs.lever.co/spotify/bad-lever-1",
+    "workplaceType": "remote"
+  }
+]

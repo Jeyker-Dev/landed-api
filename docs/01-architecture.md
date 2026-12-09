@@ -58,7 +58,7 @@ src/app/
 │   ├── domain.py            Job, JobIn, UpsertResult, JobPage, SourceIngestResult, puertos JobRepository/JobSource y build_dedup_key
 │   ├── models.py            JobModel (SQLAlchemy)
 │   ├── repository.py        SqlAlchemyJobRepository (upsert_many y list_jobs)
-│   ├── sources.py           Adaptadores HTTP async (RemotiveSource, RemoteOkSource) y parseo de salario
+│   ├── sources.py           Adaptadores HTTP async (RemotiveSource, RemoteOkSource, GreenhouseSource, LeverSource), parseo de salario y carga de `job_boards.toml`
 │   ├── service.py           JobService e ingest_jobs (persistencia, listado e ingesta independiente por fuente)
 │   ├── ingest.py            CLI `python -m app.jobs.ingest` para ejecutar la ingesta y loguear resultados
 │   ├── dependencies.py      get_job_service
@@ -66,6 +66,8 @@ src/app/
 │   └── api.py               Router: GET /jobs
 └── health/
     └── api.py               Router: GET /health
+config/
+└── job_boards.toml          Lista versionada de tableros de empresas (Greenhouse y Lever)
 scripts/
 ├── create_user.py           Alta de usuario por línea de comandos
 └── heartbeat.py             Job de prueba del scheduler (registra latido en UTC sin escribir en DB)

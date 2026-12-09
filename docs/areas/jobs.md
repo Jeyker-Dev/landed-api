@@ -65,6 +65,35 @@ Los adaptadores HTTP usan `httpx.AsyncClient` con timeout de `20` segundos y cab
    - Omite elementos sin clave `id` (como el aviso legal inicial del feed).
    - Mapeo: `id` -> `external_id`, `url`, `position` -> `title`, `company`, `description` (sin HTML), `location` -> `remote_scope`, `tags`, `date` o `epoch` -> `posted_at` (en UTC).
    - `salary_min` y `salary_max`: `0` se convierte en `null`; asigna `salary_currency = "USD"` cuando alguno de los dos límites está presente.
+3. **`greenhouse`** (`GreenhouseSource`, una instancia por tablero configurado — `GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true`):
+   - Se registra como `greenhouse:<board_token>` en `build_default_sources()` y persiste `source = "greenhouse"` en `jobs`. Si un tablero falla, `ingest_jobs` aísla el error y continúa con el resto.
+   - Mapeo: `id` -> `external_id`, `absolute_url` -> `url`, `title`, `company` desde `config/job_boards.toml`, `content` (desescapado con `html.unescape` y limpiado con `strip_html_tags`) -> `description`, `location.name` -> `location` y `remote_scope`, `updated_at` -> `posted_at` (en UTC), `departments[].name` -> `tags`.
+   - Filtro remoto: solo conserva ofertas cuyo `title` o `location.name` contenga `"remote"` (sin distinguir mayúsculas). Las ofertas no remotas se omiten en silencio (se contabilizan sin emitir un log por ítem).
+4. **`lever`** (`LeverSource`, una instancia por sitio configurado — `GET https://api.lever.co/v0/postings/{site}?mode=json`):
+   - Se registra como `lever:<site>` en `build_default_sources()` y persiste `source = "lever"` en `jobs`. Si un sitio falla, `ingest_jobs` aísla el error y continúa con el resto.
+   - Mapeo: `id` -> `external_id`, `hostedUrl` -> `url`, `text` -> `title`, `company` desde `config/job_boards.toml`, `descriptionPlain` (respaldo: `strip_html_tags(description)`) -> `description`, `categories.location` -> `location`, `workplaceType` + `location` -> `remote_scope`, `createdAt` (epoch en milisegundos) -> `posted_at` (en UTC), `categories.team` y `categories.commitment` -> `tags`, `salaryRange` (`min`, `max`, `currency`) cuando está presente con límites positivos.
+   - Filtro remoto: solo conserva ofertas con `workplaceType == "remote"`. Las ofertas no remotas se omiten en silencio (se contabilizan sin emitir un log por ítem).
+
+### Cómo agregar una empresa (`config/job_boards.toml`)
+
+La lista de tableros de Greenhouse y Lever vive versionada en `config/job_boards.toml` (se puede sobrescribir la ruta con la variable de entorno `JOB_BOARDS_FILE`). Si el archivo falta o es inválido, la ingesta falla al arrancar con `JobBoardsConfigError`.
+
+Para sumar una empresa nueva:
+
+1. Agregar un bloque `[[greenhouse]]` o `[[lever]]` en `config/job_boards.toml`:
+   ```toml
+   [[greenhouse]]
+   board_token = "gitlab"
+   company = "GitLab"
+
+   [[lever]]
+   site = "spotify"
+   company = "Spotify"
+   ```
+   - En Greenhouse, `board_token` es el identificador público en `https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true`.
+   - En Lever, `site` es el identificador público en `https://api.lever.co/v0/postings/{site}?mode=json`.
+   - No repetir `board_token` dentro de `[[greenhouse]]` ni `site` dentro de `[[lever]]`.
+2. Verificar en local que la ingesta carga la configuración sin errores (`uv run python -m app.jobs.ingest` o `uv run pytest tests/unit/app/jobs/`).
 
 ### Programación y ejecución manual
 

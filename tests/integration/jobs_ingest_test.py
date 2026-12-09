@@ -15,7 +15,7 @@ from app.db import create_engine, create_session_factory
 from app.jobs.domain import JobSource, SourceIngestResult
 from app.jobs.repository import SqlAlchemyJobRepository
 from app.jobs.service import ingest_jobs
-from app.jobs.sources import RemoteOkSource, RemotiveSource
+from app.jobs.sources import GreenhouseSource, LeverSource, RemoteOkSource, RemotiveSource
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "jobs"
 
@@ -188,5 +188,49 @@ async def test_ingest_jobs_skips_cross_source_duplicates_via_repository(
         ]
         assert page.total == 1
         assert page.items[0].source == "remotive"
+    finally:
+        await engine.dispose()
+
+
+async def test_ingest_greenhouse_and_lever_persists_and_is_idempotent(
+    migrated_db_url: str,
+) -> None:
+    greenhouse_payload = json.loads((FIXTURES_DIR / "greenhouse.json").read_text(encoding="utf-8"))
+    lever_payload = json.loads((FIXTURES_DIR / "lever.json").read_text(encoding="utf-8"))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "boards-api.greenhouse.io":
+            return httpx.Response(200, json=greenhouse_payload)
+        if request.url.host == "api.lever.co":
+            return httpx.Response(200, json=lever_payload)
+        return httpx.Response(404)
+
+    clock = _FixedClock(datetime(2026, 12, 1, 14, 0, tzinfo=UTC))
+    engine = create_engine(migrated_db_url)
+    session_factory = create_session_factory(engine)
+    try:
+        async with (
+            httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client,
+            session_factory() as session,
+        ):
+            repo = SqlAlchemyJobRepository(session)
+            sources: list[JobSource] = [
+                GreenhouseSource("gitlab", "GitLab", client=client, clock=clock),
+                LeverSource("spotify", "Spotify", client=client, clock=clock),
+            ]
+            first_results = await ingest_jobs(sources, repo)
+            second_results = await ingest_jobs(sources, repo)
+            page = await repo.list_jobs(limit=20, offset=0)
+
+        assert first_results == [
+            SourceIngestResult(source="greenhouse:gitlab", fetched=2, inserted=2),
+            SourceIngestResult(source="lever:spotify", fetched=2, inserted=2),
+        ]
+        assert second_results == [
+            SourceIngestResult(source="greenhouse:gitlab", fetched=2, updated=2),
+            SourceIngestResult(source="lever:spotify", fetched=2, updated=2),
+        ]
+        assert page.total == 4
+        assert {job.source for job in page.items} == {"greenhouse", "lever"}
     finally:
         await engine.dispose()

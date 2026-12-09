@@ -1,0 +1,57 @@
+{
+  "jobs": [
+    {
+      "id": 8771512002,
+      "title": "  Senior Backend Engineer  ",
+      "absolute_url": "  https://job-boards.greenhouse.io/gitlab/jobs/8771512002  ",
+      "updated_at": "2026-11-30T11:30:00-05:00",
+      "location": {
+        "name": "  Remote, Americas  "
+      },
+      "departments": [
+        {
+          "id": 4115239,
+          "name": "  Engineering  "
+        },
+        {
+          "id": 4115240,
+          "name": "Platform"
+        }
+      ],
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Build &lt;strong&gt;scalable&lt;/strong&gt; systems &amp;amp; APIs.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Python &amp;amp; PostgreSQL&lt;/li&gt;&lt;/ul&gt;&lt;script&gt;evil()&lt;/script&gt;&lt;/div&gt;"
+    },
+    {
+      "id": 8771512003,
+      "title": "Staff Security Engineer (Remote)",
+      "absolute_url": "https://job-boards.greenhouse.io/gitlab/jobs/8771512003",
+      "departments": []
+    },
+    {
+      "id": 8771512004,
+      "title": "Office Facilities Coordinator",
+      "absolute_url": "https://job-boards.greenhouse.io/gitlab/jobs/8771512004",
+      "updated_at": "2026-11-29T09:00:00Z",
+      "location": {
+        "name": "San Francisco, CA"
+      },
+      "departments": [
+        {
+          "id": 4115241,
+          "name": "Workplace"
+        }
+      ],
+      "content": "&lt;p&gt;On-site workplace operations.&lt;/p&gt;"
+    },
+    {
+      "id": 999004,
+      "title": "   ",
+      "absolute_url": "https://job-boards.greenhouse.io/gitlab/jobs/999004",
+      "location": {
+        "name": "Remote"
+      }
+    }
+  ],
+  "meta": {
+    "total": 4
+  }
+}

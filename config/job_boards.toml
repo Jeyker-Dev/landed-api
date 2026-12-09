@@ -1,0 +1,18 @@
+# Configured external ATS job boards for ingestion (Greenhouse and Lever).
+# Override path via JOB_BOARDS_FILE environment variable.
+
+[[greenhouse]]
+board_token = "gitlab"
+company = "GitLab"
+
+[[greenhouse]]
+board_token = "vercel"
+company = "Vercel"
+
+[[lever]]
+site = "spotify"
+company = "Spotify"
+
+[[lever]]
+site = "wealthfront"
+company = "Wealthfront"

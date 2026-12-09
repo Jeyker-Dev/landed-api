@@ -19,6 +19,7 @@ def _clear_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "INBOUND_EMAIL_DOMAIN",
         "INBOUND_WEBHOOK_SECRET",
         "INBOUND_MAX_BYTES",
+        "JOB_BOARDS_FILE",
     ):
         monkeypatch.delenv(var, raising=False)
 
@@ -40,6 +41,7 @@ def test_settings_loads_with_required_env_and_defaults(
     assert settings.inbound_email_domain == "in.landed.local"
     assert settings.inbound_webhook_secret.get_secret_value() == VALID_INBOUND_WEBHOOK_SECRET
     assert settings.inbound_max_bytes == 5 * 1024 * 1024
+    assert settings.job_boards_file == "config/job_boards.toml"
 
 
 def test_settings_overrides_optional_ttls(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -51,6 +53,7 @@ def test_settings_overrides_optional_ttls(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("REFRESH_TOKEN_TTL_DAYS", "7")
     monkeypatch.setenv("INBOUND_EMAIL_DOMAIN", "  IN.Landed.Example  ")
     monkeypatch.setenv("INBOUND_MAX_BYTES", "1048576")
+    monkeypatch.setenv("JOB_BOARDS_FILE", "  /etc/landed/boards.toml  ")
 
     settings = Settings(_env_file=None)
 
@@ -58,6 +61,7 @@ def test_settings_overrides_optional_ttls(monkeypatch: pytest.MonkeyPatch) -> No
     assert settings.refresh_token_ttl_days == 7
     assert settings.inbound_email_domain == "in.landed.example"
     assert settings.inbound_max_bytes == 1048576
+    assert settings.job_boards_file == "/etc/landed/boards.toml"
 
 
 def test_settings_fails_when_database_url_is_missing(
@@ -203,6 +207,21 @@ def test_settings_fails_when_inbound_email_domain_is_blank(
     assert "inbound_email_domain" in str(exc_info.value)
 
 
+def test_settings_fails_when_job_boards_file_is_blank(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _clear_settings_env(monkeypatch)
+    monkeypatch.setenv("DATABASE_URL", VALID_DATABASE_URL)
+    monkeypatch.setenv("JWT_SECRET", VALID_JWT_SECRET)
+    monkeypatch.setenv("INBOUND_WEBHOOK_SECRET", VALID_INBOUND_WEBHOOK_SECRET)
+    monkeypatch.setenv("JOB_BOARDS_FILE", "   ")
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(_env_file=None)
+
+    assert "job_boards_file" in str(exc_info.value)
+
+
 def test_env_example_lists_all_documented_variables() -> None:
     env_example = Path(".env.example")
     assert env_example.exists()
@@ -220,6 +239,7 @@ def test_env_example_lists_all_documented_variables() -> None:
         "INBOUND_EMAIL_DOMAIN",
         "INBOUND_WEBHOOK_SECRET",
         "INBOUND_MAX_BYTES",
+        "JOB_BOARDS_FILE",
         "POSTGRES_USER",
         "POSTGRES_PASSWORD",
         "POSTGRES_DB",
