@@ -128,6 +128,7 @@ async def test_get_preferences_returns_defaults_when_unset(migrated_db_url: str)
         "min_salary": None,
         "min_salary_currency": None,
         "languages": [],
+        "country": None,
         "updated_at": None,
     }
 
@@ -163,6 +164,7 @@ async def test_put_then_get_round_trip_normalizes_and_replaces_full_document(
                 "min_salary": 95000,
                 "min_salary_currency": " usd ",
                 "languages": [" ES ", "en", "es"],
+                "country": " ar ",
             },
         )
         assert put_resp.status_code == 200
@@ -173,6 +175,7 @@ async def test_put_then_get_round_trip_normalizes_and_replaces_full_document(
             "min_salary": 95000,
             "min_salary_currency": "USD",
             "languages": ["es", "en"],
+            "country": "AR",
             "updated_at": "2026-12-09T12:00:00Z",
         }
         assert put_resp.json() == expected_first
@@ -192,6 +195,7 @@ async def test_put_then_get_round_trip_normalizes_and_replaces_full_document(
                 "min_salary": None,
                 "min_salary_currency": None,
                 "languages": ["pt"],
+                "country": None,
             },
         )
         assert replace_resp.status_code == 200
@@ -202,6 +206,7 @@ async def test_put_then_get_round_trip_normalizes_and_replaces_full_document(
             "min_salary": None,
             "min_salary_currency": None,
             "languages": ["pt"],
+            "country": None,
             "updated_at": "2026-12-09T12:05:00Z",
         }
         assert replace_resp.json() == expected_second
@@ -226,6 +231,10 @@ async def test_put_then_get_round_trip_normalizes_and_replaces_full_document(
         {"min_salary": 100000, "min_salary_currency": "US1"},
         {"languages": ["english"]},
         {"languages": ["12"]},
+        {"country": "XX"},
+        {"country": "USA"},
+        {"country": ""},
+        {"country": "12"},
     ],
 )
 async def test_put_preferences_rejects_invalid_values_with_422(
@@ -323,5 +332,6 @@ async def test_users_cannot_read_another_users_preferences(migrated_db_url: str)
             "min_salary": None,
             "min_salary_currency": None,
             "languages": [],
+            "country": None,
             "updated_at": None,
         }

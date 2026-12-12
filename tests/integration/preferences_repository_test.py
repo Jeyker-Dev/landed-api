@@ -88,6 +88,7 @@ async def test_repository_get_upsert_and_cascade_delete(migrated_db_url: str) ->
                     min_salary=100000,
                     min_salary_currency="USD",
                     languages=("en", "es"),
+                    country="AR",
                 ),
                 t1,
             )
@@ -98,6 +99,7 @@ async def test_repository_get_upsert_and_cascade_delete(migrated_db_url: str) ->
             assert created.min_salary == 100000
             assert created.min_salary_currency == "USD"
             assert created.languages == ("en", "es")
+            assert created.country == "AR"
             assert created.updated_at == t1
 
             updated = await repo.upsert(
@@ -109,6 +111,7 @@ async def test_repository_get_upsert_and_cascade_delete(migrated_db_url: str) ->
                     min_salary=None,
                     min_salary_currency=None,
                     languages=(),
+                    country=None,
                 ),
                 t2,
             )
@@ -118,6 +121,7 @@ async def test_repository_get_upsert_and_cascade_delete(migrated_db_url: str) ->
             assert updated.min_salary is None
             assert updated.min_salary_currency is None
             assert updated.languages == ()
+            assert updated.country is None
             assert updated.updated_at == t2
             assert await repo.get_by_user_id(user_uuid) == updated
 

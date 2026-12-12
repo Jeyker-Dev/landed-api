@@ -46,4 +46,5 @@ class UserPreferencesModel(Base):
         default=list,
         server_default=text("'{}'::text[]"),
     )
+    country: Mapped[str | None] = mapped_column(CHAR(2), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

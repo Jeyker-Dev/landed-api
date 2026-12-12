@@ -12,6 +12,7 @@ from app.preferences.domain import (
     Seniority,
     UserPreferences,
     default_user_preferences,
+    normalize_country,
     normalize_languages_list,
     normalize_salary_filter,
     normalize_seniority_list,
@@ -117,6 +118,20 @@ def test_normalize_languages_list_rejects_non_iso639_1_codes(bad_lang: str) -> N
         normalize_languages_list(["en", bad_lang])
 
 
+def test_normalize_country_accepts_none_and_uppercases_valid_iso_codes() -> None:
+    assert normalize_country(None) is None
+    assert normalize_country("AR") == "AR"
+    assert normalize_country(" ar ") == "AR"
+    assert normalize_country("de") == "DE"
+    assert normalize_country("Us") == "US"
+
+
+@pytest.mark.parametrize("bad_country", ["", "   ", "XX", "ZZ", "USA", "Argentina", "12", "A1"])
+def test_normalize_country_rejects_invalid_or_unknown_codes(bad_country: str) -> None:
+    with pytest.raises(InvalidPreferences):
+        normalize_country(bad_country)
+
+
 def test_validate_and_normalize_preferences_produces_clean_input() -> None:
     normalized = validate_and_normalize_preferences(
         PreferencesInput(
@@ -126,6 +141,7 @@ def test_validate_and_normalize_preferences_produces_clean_input() -> None:
             min_salary=100000,
             min_salary_currency=" usd ",
             languages=[" EN ", "es", "en"],
+            country=" ar ",
         )
     )
     assert normalized == NormalizedPreferences(
@@ -135,6 +151,7 @@ def test_validate_and_normalize_preferences_produces_clean_input() -> None:
         min_salary=100000,
         min_salary_currency="USD",
         languages=("en", "es"),
+        country="AR",
     )
 
 
@@ -149,6 +166,7 @@ def test_user_preferences_dataclass_is_frozen_and_defaults_are_empty() -> None:
         min_salary=None,
         min_salary_currency=None,
         languages=(),
+        country=None,
         updated_at=None,
     )
 
@@ -160,6 +178,7 @@ def test_user_preferences_dataclass_is_frozen_and_defaults_are_empty() -> None:
         min_salary=90000,
         min_salary_currency="USD",
         languages=("en",),
+        country="AR",
         updated_at=datetime(2026, 12, 9, 12, 0, tzinfo=UTC),
     )
     with pytest.raises(FrozenInstanceError):

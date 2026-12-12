@@ -20,6 +20,7 @@ def _to_response(preferences: UserPreferences) -> UserPreferencesResponse:
         min_salary=preferences.min_salary,
         min_salary_currency=preferences.min_salary_currency,
         languages=list(preferences.languages),
+        country=preferences.country,
         updated_at=preferences.updated_at,
     )
 
@@ -50,6 +51,7 @@ async def replace_user_preferences(
             min_salary=payload.min_salary,
             min_salary_currency=payload.min_salary_currency,
             languages=payload.languages,
+            country=payload.country,
         ),
     )
     return _to_response(preferences)

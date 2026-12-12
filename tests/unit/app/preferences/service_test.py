@@ -42,6 +42,7 @@ class FakeUserPreferencesRepository:
             min_salary=preferences.min_salary,
             min_salary_currency=preferences.min_salary_currency,
             languages=preferences.languages,
+            country=preferences.country,
             updated_at=updated_at,
         )
         self._by_user_id[user_id] = stored
@@ -65,6 +66,7 @@ async def test_get_preferences_returns_defaults_when_user_has_none() -> None:
         min_salary=None,
         min_salary_currency=None,
         languages=(),
+        country=None,
         updated_at=None,
     )
 
@@ -86,6 +88,7 @@ async def test_update_preferences_normalizes_uses_clock_and_replaces_existing() 
             min_salary=100000,
             min_salary_currency=" usd ",
             languages=[" EN ", "es", "en"],
+            country=" ar ",
         ),
     )
     assert first == UserPreferences(
@@ -96,6 +99,7 @@ async def test_update_preferences_normalizes_uses_clock_and_replaces_existing() 
         min_salary=100000,
         min_salary_currency="USD",
         languages=("en", "es"),
+        country="AR",
         updated_at=t1,
     )
 
@@ -109,6 +113,7 @@ async def test_update_preferences_normalizes_uses_clock_and_replaces_existing() 
             min_salary=None,
             min_salary_currency=None,
             languages=[],
+            country=None,
         ),
     )
     assert replaced == UserPreferences(
@@ -119,6 +124,7 @@ async def test_update_preferences_normalizes_uses_clock_and_replaces_existing() 
         min_salary=None,
         min_salary_currency=None,
         languages=(),
+        country=None,
         updated_at=t2,
     )
     assert await service.get_preferences(user_id) == replaced

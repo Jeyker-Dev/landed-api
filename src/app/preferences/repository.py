@@ -18,6 +18,7 @@ def _to_domain(model: UserPreferencesModel) -> UserPreferences:
         min_salary=model.min_salary,
         min_salary_currency=model.min_salary_currency,
         languages=tuple(model.languages),
+        country=model.country,
         updated_at=model.updated_at,
     )
 
@@ -55,6 +56,7 @@ class SqlAlchemyUserPreferencesRepository:
                 min_salary=preferences.min_salary,
                 min_salary_currency=preferences.min_salary_currency,
                 languages=language_values,
+                country=preferences.country,
                 updated_at=updated_at,
             )
             .on_conflict_do_update(
@@ -66,6 +68,7 @@ class SqlAlchemyUserPreferencesRepository:
                     "min_salary": preferences.min_salary,
                     "min_salary_currency": preferences.min_salary_currency,
                     "languages": language_values,
+                    "country": preferences.country,
                     "updated_at": updated_at,
                 },
             )

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.preferences.domain import (
     Seniority,
+    normalize_country,
     normalize_languages_list,
     normalize_salary_filter,
     normalize_seniority_list,
@@ -23,6 +24,7 @@ class UserPreferencesUpdate(BaseModel):
     min_salary: int | None = None
     min_salary_currency: str | None = None
     languages: list[str] = Field(default_factory=list)
+    country: str | None = None
 
     @field_validator("seniority")
     @classmethod
@@ -63,6 +65,14 @@ class UserPreferencesUpdate(BaseModel):
         except InvalidPreferences as exc:
             raise ValueError(str(exc)) from exc
 
+    @field_validator("country")
+    @classmethod
+    def _validate_country(cls, value: str | None) -> str | None:
+        try:
+            return normalize_country(value)
+        except InvalidPreferences as exc:
+            raise ValueError(str(exc)) from exc
+
     @model_validator(mode="after")
     def _validate_salary_pair(self) -> Self:
         try:
@@ -85,4 +95,5 @@ class UserPreferencesResponse(BaseModel):
     min_salary: int | None
     min_salary_currency: str | None
     languages: list[str]
+    country: str | None
     updated_at: datetime | None

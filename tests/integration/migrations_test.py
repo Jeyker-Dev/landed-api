@@ -15,6 +15,7 @@ INITIAL_REVISION = "2e215cbe92c7"
 INBOUND_LOCAL_PART_REVISION = "17b874e8517c"
 INBOUND_EMAILS_REVISION = "b9eb30c4caf6"
 JOBS_REVISION = "aea2ddc6c572"
+USER_PREFERENCES_REVISION = "aa7f93247632"
 
 
 def _alembic_config(database_url: str) -> Config:
@@ -340,6 +341,7 @@ async def test_user_preferences_migration_creates_and_drops_table(
                 "min_salary",
                 "min_salary_currency",
                 "languages",
+                "country",
                 "updated_at",
             }
             assert cols["user_id"]["nullable"] is False
@@ -349,6 +351,7 @@ async def test_user_preferences_migration_creates_and_drops_table(
             assert cols["min_salary"]["nullable"] is True
             assert cols["min_salary_currency"]["nullable"] is True
             assert cols["languages"]["nullable"] is False
+            assert cols["country"]["nullable"] is True
             assert cols["updated_at"]["nullable"] is False
 
             pk = await conn.run_sync(lambda c: inspect(c).get_pk_constraint("user_preferences"))
@@ -372,5 +375,35 @@ async def test_user_preferences_migration_creates_and_drops_table(
         async with engine.connect() as conn:
             tables_after = await conn.run_sync(_get_table_names)
             assert "user_preferences" not in tables_after
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.usefixtures("ensure_test_database")
+async def test_user_preferences_country_migration_adds_and_drops_column(
+    test_database_url: str,
+) -> None:
+    cfg = _alembic_config(test_database_url)
+    await asyncio.to_thread(command.downgrade, cfg, "base")
+    await asyncio.to_thread(command.upgrade, cfg, USER_PREFERENCES_REVISION)
+
+    engine = create_async_engine(test_database_url)
+    try:
+        async with engine.connect() as conn:
+            cols_before = await conn.run_sync(_get_columns, "user_preferences")
+            assert "country" not in cols_before
+
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+
+        async with engine.connect() as conn:
+            cols_after = await conn.run_sync(_get_columns, "user_preferences")
+            assert "country" in cols_after
+            assert cols_after["country"]["nullable"] is True
+
+        await asyncio.to_thread(command.downgrade, cfg, USER_PREFERENCES_REVISION)
+
+        async with engine.connect() as conn:
+            cols_downgraded = await conn.run_sync(_get_columns, "user_preferences")
+            assert "country" not in cols_downgraded
     finally:
         await engine.dispose()

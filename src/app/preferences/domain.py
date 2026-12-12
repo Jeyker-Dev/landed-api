@@ -8,6 +8,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.preferences.catalog import normalize_stack_term
+from app.preferences.countries import lookup_country_code
 from app.preferences.errors import InvalidPreferences
 
 _CURRENCY_CODE_RE = re.compile(r"^[A-Z]{3}$")
@@ -34,6 +35,7 @@ class PreferencesInput:
     min_salary: int | None = None
     min_salary_currency: str | None = None
     languages: Sequence[str] = ()
+    country: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +48,7 @@ class NormalizedPreferences:
     min_salary: int | None
     min_salary_currency: str | None
     languages: tuple[str, ...]
+    country: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +63,7 @@ class UserPreferences:
     min_salary_currency: str | None
     languages: tuple[str, ...]
     updated_at: datetime | None
+    country: str | None = None
 
 
 def default_user_preferences(user_id: UUID) -> UserPreferences:
@@ -72,6 +76,7 @@ def default_user_preferences(user_id: UUID) -> UserPreferences:
         min_salary=None,
         min_salary_currency=None,
         languages=(),
+        country=None,
         updated_at=None,
     )
 
@@ -161,6 +166,18 @@ def normalize_languages_list(values: Sequence[str]) -> list[str]:
     return normalized
 
 
+def normalize_country(value: str | None) -> str | None:
+    """Trim, uppercase, and validate an ISO 3166-1 alpha-2 country code."""
+    if value is None:
+        return None
+    code = lookup_country_code(value)
+    if code is None:
+        raise InvalidPreferences(
+            f"Invalid country code {value!r}; expected a valid ISO 3166-1 alpha-2 code."
+        )
+    return code
+
+
 def validate_and_normalize_preferences(raw: PreferencesInput) -> NormalizedPreferences:
     """Validate and normalize a full user preferences payload."""
     normalized_salary, normalized_currency = normalize_salary_filter(
@@ -173,6 +190,7 @@ def validate_and_normalize_preferences(raw: PreferencesInput) -> NormalizedPrefe
         min_salary=normalized_salary,
         min_salary_currency=normalized_currency,
         languages=tuple(normalize_languages_list(raw.languages)),
+        country=normalize_country(raw.country),
     )
 
 
