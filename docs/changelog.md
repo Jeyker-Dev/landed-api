@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11
+
+- Bloqueo por país en preferencias y feed (decisión S8 de la tarea 100):
+  - Tabla estática de 249 códigos ISO 3166-1 alpha-2 y nombres/alias en `src/app/preferences/countries.py` (`ISO_COUNTRIES`, `COUNTRY_NAMES`, `lookup_country_code`, `resolve_country_name`) sin nuevas dependencias.
+  - Campo `country` (`CHAR(2)` nullable, por defecto `null`) agregado a `user_preferences` (migración `migrations/versions/7a9ba356f9b9_add_country_to_user_preferences.py`), dominio, repositorio, esquemas y endpoints `GET`/`PUT /users/me/preferences` con normalización a mayúsculas y rechazo `422` para códigos desconocidos.
+  - Función pura `detect_country_lock(remote_scope)` en `src/app/feed/domain.py` y evaluación en `score_job` / `FeedService`: excluye del feed (y de `total`) ofertas con bloqueo de un único país distinto al del usuario; suma `+25` nombrando el país cuando coincide; penaliza con `-25` sin excluir cuando `country` es `null` o cuando el bloqueo es regional (`"Americas only"`, `"Americas / Europe"`, `"EMEA"`).
+  - Documentación actualizada (`docs/areas/preferences.md`, `docs/areas/feed.md`, `docs/areas/database.md`, `docs/01-architecture.md`) y tests unitarios y de integración.
+
 ## 2026-12-09
 
 - Feed `GET /feed` (`src/app/feed/`): puntaje 0-100 por regla con motivos en `score_job` (`src/app/feed/domain.py`), servicio `FeedService` que puntúa cada oferta con las preferencias del usuario al leer, y endpoint paginado con auth en `src/app/feed/api.py`; `JobRepository.list_all` para puntuar todas las ofertas. Las ofertas sin ubicación se conservan con -25 puntos. Documentación en `docs/areas/feed.md`; tests unitarios en `tests/unit/app/feed/domain_test.py` y de integración en `tests/integration/feed_test.py`.

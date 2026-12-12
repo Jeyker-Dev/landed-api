@@ -27,6 +27,7 @@ Decisión de base: [ADR-001](../decisions/ADR-001-postgresql-sqlalchemy-async.md
 | `min_salary` | `INTEGER` | Salario mínimo `>= 0`, `NULL` si falta; `CHECK` emparejado con `min_salary_currency` |
 | `min_salary_currency` | `CHAR(3)` | Código ISO 4217 en mayúsculas, `NULL` si falta; `CHECK` emparejado con `min_salary` |
 | `languages` | `TEXT[]` | Arreglo de códigos ISO 639-1 en minúsculas, `{}` por defecto |
+| `country` | `CHAR(2)` | Código ISO 3166-1 alpha-2 en mayúsculas, `NULL` si falta |
 | `updated_at` | `TIMESTAMPTZ` | UTC |
 
 ### `refresh_tokens`

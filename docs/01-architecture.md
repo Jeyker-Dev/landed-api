@@ -36,6 +36,7 @@ src/app/
 │   └── api.py               Router: GET /users/me
 ├── preferences/
 │   ├── catalog.py           Catálogo cerrado de stack (`STACK_CATALOG`), alias (`STACK_ALIASES`) y `normalize_stack_term`
+│   ├── countries.py         Tabla estática ISO 3166-1 alpha-2 (`ISO_COUNTRIES`, `COUNTRY_NAMES`), `lookup_country_code` y `resolve_country_name`
 │   ├── domain.py            `Seniority`, `UserPreferences`, validadores/normalizadores puros y puerto `UserPreferencesRepository`
 │   ├── errors.py            `InvalidPreferences`
 │   ├── models.py            `UserPreferencesModel` (SQLAlchemy)

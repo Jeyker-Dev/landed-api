@@ -17,6 +17,7 @@ Perfil y filtros de búsqueda laboral por usuario (`src/app/preferences/`).
     "min_salary": null,
     "min_salary_currency": null,
     "languages": [],
+    "country": null,
     "updated_at": null
   }
   ```
@@ -36,6 +37,7 @@ Perfil y filtros de búsqueda laboral por usuario (`src/app/preferences/`).
 4. **`time_zone`**: nombre IANA validado con `zoneinfo.ZoneInfo` (p. ej. `UTC`, `America/Argentina/Buenos_Aires`). Se recortan los espacios extremos manteniendo la capitalización canónica IANA. Por defecto `null`. Nombres inválidos o vacíos devuelven `422`.
 5. **`min_salary` y `min_salary_currency`**: `min_salary` es un entero `>= 0` (no booleano) y `min_salary_currency` es un código ISO 4217 de 3 letras normalizado a mayúsculas (p. ej. `USD`, `EUR`). Ambos deben ser `null` o ambos estar presentes (validado también por `CHECK` en PostgreSQL). Por defecto ambos son `null`.
 6. **`languages`**: lista de códigos ISO 639-1 de dos letras en minúsculas (p. ej. `es`, `en`, `pt`). Se recorta, pasa a minúsculas y deduplica preservando el orden. Códigos inválidos devuelven `422`.
+7. **`country`**: código de país ISO 3166-1 alpha-2 en mayúsculas (p. ej. `AR`, `DE`, `US`), validado contra el catálogo estático de `src/app/preferences/countries.py`. Se recorta y normaliza a mayúsculas. Por defecto `null`. Códigos desconocidos o inválidos devuelven `422`.
 
 ## Errores de dominio
 
