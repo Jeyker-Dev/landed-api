@@ -246,7 +246,11 @@ async def test_feed_scores_differ_per_user_preferences(migrated_db_url: str) -> 
 
     alice_items = resp.json()["items"]
     bob_items = bob_resp.json()["items"]
-    assert alice_items[-1]["job"]["id"] == ids["junior-go"]
+    assert [item["job"]["id"] for item in alice_items] == [
+        ids["senior-python"],
+        ids["junior-go"],
+        ids["mid-python"],
+    ]
     assert score_of(alice_items, ids["junior-go"]) == 15
     assert score_of(bob_items, ids["junior-go"]) == 0
 
@@ -273,3 +277,95 @@ async def test_feed_paginates_the_scored_list(migrated_db_url: str) -> None:
     assert page.status_code == 200
     assert page.json()["total"] == 3
     assert [item["job"]["id"] for item in page.json()["items"]] == [full_ids[1]]
+
+
+async def test_feed_excludes_job_locked_to_another_country(migrated_db_url: str) -> None:
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+    await _insert_user(migrated_db_url, email="alice@example.com", now=now)
+    ids = await _seed_jobs(migrated_db_url, now)
+    application = create_app(settings=_make_settings(migrated_db_url), clock=FakeClock(now))
+
+    async with (
+        application.router.lifespan_context(application),
+        AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client,
+    ):
+        token = await _login(client, "alice@example.com")
+        await _put_preferences(client, token, {"country": "AR"})
+        resp = await client.get("/feed", headers={"Authorization": f"Bearer {token}"})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["total"] == 2
+    returned_ids = {item["job"]["id"] for item in body["items"]}
+    assert ids["mid-python"] not in returned_ids
+    assert returned_ids == {ids["senior-python"], ids["junior-go"]}
+
+
+async def test_feed_keeps_job_locked_to_users_country_with_reason(migrated_db_url: str) -> None:
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+    await _insert_user(migrated_db_url, email="hans@example.com", now=now)
+    ids = await _seed_jobs(migrated_db_url, now)
+    application = create_app(settings=_make_settings(migrated_db_url), clock=FakeClock(now))
+
+    async with (
+        application.router.lifespan_context(application),
+        AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client,
+    ):
+        token = await _login(client, "hans@example.com")
+        await _put_preferences(client, token, {"country": "DE"})
+        resp = await client.get("/feed", headers={"Authorization": f"Bearer {token}"})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["total"] == 3
+    de_item = next(item for item in body["items"] if item["job"]["id"] == ids["mid-python"])
+    location_reason = next(r for r in de_item["reasons"] if r["rule"] == "remote_location")
+    assert location_reason["points"] == 25
+    assert "Germany" in location_reason["detail"]
+
+
+async def test_feed_penalizes_locked_job_when_user_country_is_null(migrated_db_url: str) -> None:
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+    await _insert_user(migrated_db_url, email="alice@example.com", now=now)
+    ids = await _seed_jobs(migrated_db_url, now)
+    application = create_app(settings=_make_settings(migrated_db_url), clock=FakeClock(now))
+
+    async with (
+        application.router.lifespan_context(application),
+        AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client,
+    ):
+        token = await _login(client, "alice@example.com")
+        resp = await client.get("/feed", headers={"Authorization": f"Bearer {token}"})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["total"] == 3
+    de_item = next(item for item in body["items"] if item["job"]["id"] == ids["mid-python"])
+    location_reason = next(r for r in de_item["reasons"] if r["rule"] == "remote_location")
+    assert location_reason["points"] == -25
+
+
+async def test_feed_differs_between_users_with_different_countries(migrated_db_url: str) -> None:
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+    await _insert_user(migrated_db_url, email="de_user@example.com", now=now)
+    await _insert_user(migrated_db_url, email="ar_user@example.com", now=now)
+    ids = await _seed_jobs(migrated_db_url, now)
+    application = create_app(settings=_make_settings(migrated_db_url), clock=FakeClock(now))
+
+    async with (
+        application.router.lifespan_context(application),
+        AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client,
+    ):
+        de_token = await _login(client, "de_user@example.com")
+        ar_token = await _login(client, "ar_user@example.com")
+        await _put_preferences(client, de_token, {"country": "DE"})
+        await _put_preferences(client, ar_token, {"country": "AR"})
+        de_resp = await client.get("/feed", headers={"Authorization": f"Bearer {de_token}"})
+        ar_resp = await client.get("/feed", headers={"Authorization": f"Bearer {ar_token}"})
+
+    de_body = de_resp.json()
+    ar_body = ar_resp.json()
+    assert de_body["total"] == 3
+    assert ar_body["total"] == 2
+    assert ids["mid-python"] in {item["job"]["id"] for item in de_body["items"]}
+    assert ids["mid-python"] not in {item["job"]["id"] for item in ar_body["items"]}

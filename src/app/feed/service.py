@@ -28,6 +28,10 @@ class FeedService:
     async def list_feed(self, user_id: UUID, limit: int, offset: int) -> FeedPage:
         """Return a page of jobs ordered by score; ties keep the newest-posted first."""
         prefs = await self._preferences.get_preferences(user_id)
-        scored = [score_job(job, prefs) for job in await self._jobs.list_all()]
+        scored = [
+            result
+            for job in await self._jobs.list_all()
+            if (result := score_job(job, prefs)) is not None
+        ]
         scored.sort(key=lambda item: item.score, reverse=True)
         return FeedPage(items=scored[offset : offset + limit], total=len(scored))

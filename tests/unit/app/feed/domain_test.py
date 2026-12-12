@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.feed.domain import detect_country_lock, score_job
+from app.feed.domain import ScoredJob, detect_country_lock, score_job
 from app.jobs.domain import Job
 from app.preferences.domain import Seniority, UserPreferences
 
@@ -41,6 +41,7 @@ def make_prefs(
     seniority: tuple[Seniority, ...] = (),
     min_salary: int | None = None,
     min_salary_currency: str | None = None,
+    country: str | None = None,
 ) -> UserPreferences:
     return UserPreferences(
         user_id=uuid4(),
@@ -50,11 +51,13 @@ def make_prefs(
         min_salary=min_salary,
         min_salary_currency=min_salary_currency,
         languages=(),
+        country=country,
         updated_at=None,
     )
 
 
-def points_for(scored, rule: str) -> int:
+def points_for(scored: ScoredJob | None, rule: str) -> int:
+    assert scored is not None
     return sum(reason.points for reason in scored.reasons if reason.rule == rule)
 
 
@@ -79,6 +82,7 @@ def test_stack_rule_awards_full_points_when_all_terms_match():
 def test_stack_rule_is_skipped_when_preferences_have_no_stack():
     scored = score_job(make_job(tags=["python"]), make_prefs())
 
+    assert scored is not None
     assert all(reason.rule != "stack" for reason in scored.reasons)
 
 
@@ -95,6 +99,7 @@ def test_seniority_rule_scores_zero_on_mismatch():
 
     scored = score_job(job, prefs)
 
+    assert scored is not None
     assert points_for(scored, "seniority") == 0
     assert any(reason.rule == "seniority" for reason in scored.reasons)
 
@@ -105,6 +110,7 @@ def test_seniority_rule_is_skipped_when_title_has_no_level():
 
     scored = score_job(job, prefs)
 
+    assert scored is not None
     assert all(reason.rule != "seniority" for reason in scored.reasons)
 
 
@@ -128,11 +134,12 @@ def test_salary_rule_is_skipped_on_currency_mismatch():
 
     scored = score_job(job, prefs)
 
+    assert scored is not None
     assert all(reason.rule != "salary" for reason in scored.reasons)
 
 
 def test_clear_remote_location_awards_points():
-    scored = score_job(make_job(remote_scope="Remote - Germany"), make_prefs())
+    scored = score_job(make_job(remote_scope="Remote - Worldwide"), make_prefs())
 
     assert points_for(scored, "remote_location") == 25
 
@@ -140,6 +147,7 @@ def test_clear_remote_location_awards_points():
 def test_ambiguous_location_is_penalized_and_kept():
     scored = score_job(make_job(remote_scope=None), make_prefs())
 
+    assert scored is not None
     assert points_for(scored, "remote_location") == -25
     assert any("ubicación" in reason.detail for reason in scored.reasons)
 
@@ -148,6 +156,51 @@ def test_blank_location_counts_as_ambiguous():
     scored = score_job(make_job(remote_scope="   "), make_prefs())
 
     assert points_for(scored, "remote_location") == -25
+
+
+def test_matching_country_lock_awards_points_and_names_country():
+    scored = score_job(make_job(remote_scope="Remote - Germany"), make_prefs(country="DE"))
+
+    assert scored is not None
+    assert points_for(scored, "remote_location") == 25
+    location_reason = next(r for r in scored.reasons if r.rule == "remote_location")
+    assert "Germany" in location_reason.detail
+
+
+def test_non_matching_country_lock_excludes_job():
+    scored = score_job(make_job(remote_scope="remote: United States"), make_prefs(country="AR"))
+
+    assert scored is None
+
+
+@pytest.mark.parametrize("regional_scope", ["Americas only", "Americas / Europe", "EMEA"])
+def test_regional_lock_is_penalized_and_kept(regional_scope: str):
+    scored = score_job(make_job(remote_scope=regional_scope), make_prefs(country="AR"))
+
+    assert scored is not None
+    assert points_for(scored, "remote_location") == -25
+
+
+def test_null_user_country_penalizes_locked_job_without_excluding():
+    scored = score_job(make_job(remote_scope="remote: United States"), make_prefs(country=None))
+
+    assert scored is not None
+    assert points_for(scored, "remote_location") == -25
+
+
+@pytest.mark.parametrize("unknown_scope", ["Wakanda only", "Remote - Atlantis"])
+def test_unknown_country_name_is_not_a_lock(unknown_scope: str):
+    scored = score_job(make_job(remote_scope=unknown_scope), make_prefs(country="AR"))
+
+    assert scored is not None
+    assert points_for(scored, "remote_location") == 25
+
+
+def test_remote_alone_is_not_a_lock():
+    scored = score_job(make_job(remote_scope="Remote"), make_prefs(country="AR"))
+
+    assert scored is not None
+    assert points_for(scored, "remote_location") == 25
 
 
 def test_perfect_match_scores_one_hundred():
@@ -165,12 +218,15 @@ def test_perfect_match_scores_one_hundred():
         min_salary_currency="USD",
     )
 
-    assert score_job(job, prefs).score == 100
+    scored = score_job(job, prefs)
+    assert scored is not None
+    assert scored.score == 100
 
 
 def test_score_is_clamped_to_zero_when_penalty_exceeds_points():
     scored = score_job(make_job(title="Engineer", remote_scope=None), make_prefs())
 
+    assert scored is not None
     assert scored.score == 0
 
 
@@ -178,7 +234,9 @@ def test_score_is_clamped_to_one_hundred_maximum():
     job = make_job(title="Senior Engineer", tags=["python"], remote_scope="Remote")
     prefs = make_prefs(stack=("python",), seniority=(Seniority.SENIOR,))
 
-    assert 0 <= score_job(job, prefs).score <= 100
+    scored = score_job(job, prefs)
+    assert scored is not None
+    assert 0 <= scored.score <= 100
 
 
 @pytest.mark.parametrize(
