@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from app.feed.domain import score_job
+import pytest
+
+from app.feed.domain import detect_country_lock, score_job
 from app.jobs.domain import Job
 from app.preferences.domain import Seniority, UserPreferences
 
@@ -177,3 +179,53 @@ def test_score_is_clamped_to_one_hundred_maximum():
     prefs = make_prefs(stack=("python",), seniority=(Seniority.SENIOR,))
 
     assert 0 <= score_job(job, prefs).score <= 100
+
+
+@pytest.mark.parametrize(
+    ("remote_scope", "expected"),
+    [
+        ("remote: United States", "US"),
+        ("USA only", "US"),
+        ("US only", "US"),
+        ("United States only", "US"),
+        ("Remote - Germany", "DE"),
+        ("Germany only", "DE"),
+        ("Remote: Argentina", "AR"),
+        ("US, Remote", "US"),
+        ("Germany (Remote)", "DE"),
+        ("United States", "US"),
+        ("Remote (UK only)", "GB"),
+    ],
+)
+def test_detect_country_lock_recognizes_single_country_locks(
+    remote_scope: str, expected: str
+) -> None:
+    assert detect_country_lock(remote_scope) == expected
+
+
+@pytest.mark.parametrize(
+    "remote_scope",
+    [
+        None,
+        "",
+        "   ",
+        "Remote",
+        "remote",
+        "Remote - Worldwide",
+        "Worldwide",
+        "Anywhere",
+        "Americas only",
+        "Americas / Europe",
+        "EMEA",
+        "Remote, Americas",
+        "US / Canada",
+        "US & UK",
+        "Wakanda only",
+        "Remote - Atlantis",
+        "Remote - Anywhere in the world",
+    ],
+)
+def test_detect_country_lock_returns_none_for_non_locks_regions_and_unknown_names(
+    remote_scope: str | None,
+) -> None:
+    assert detect_country_lock(remote_scope) is None

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from app.jobs.domain import Job
 from app.preferences.catalog import normalize_stack_term
+from app.preferences.countries import resolve_country_name
 from app.preferences.domain import Seniority, UserPreferences
 
 STACK_POINTS = 40
@@ -18,6 +19,35 @@ _SENIORITY_PATTERNS: tuple[tuple[Seniority, re.Pattern[str]], ...] = (
     (Seniority.LEAD, re.compile(r"\b(lead|principal|head)\b", re.IGNORECASE)),
     (Seniority.MID, re.compile(r"\bmid(-level)?\b", re.IGNORECASE)),
 )
+_REMOTE_ONLY_RE = re.compile(r"^remote$", re.IGNORECASE)
+_REMOTE_PREFIX_RE = re.compile(r"^remote\s*[:\-–—,/]\s*", re.IGNORECASE)
+_REMOTE_SUFFIX_RE = re.compile(r"\s*[:\-–—,/]\s*remote$", re.IGNORECASE)
+_REMOTE_WRAPPED_PREFIX_RE = re.compile(r"^remote\s*\((.+)\)$", re.IGNORECASE)
+_REMOTE_WRAPPED_SUFFIX_RE = re.compile(r"\s*\(\s*remote\s*\)$", re.IGNORECASE)
+_ONLY_SUFFIX_RE = re.compile(r"\s+only$", re.IGNORECASE)
+
+
+def detect_country_lock(remote_scope: str | None) -> str | None:
+    """Return the ISO 3166-1 alpha-2 code for a single-country lock, or None."""
+    if remote_scope is None:
+        return None
+    candidate = " ".join(remote_scope.strip().split())
+    if not candidate or _REMOTE_ONLY_RE.fullmatch(candidate):
+        return None
+
+    wrapped_prefix = _REMOTE_WRAPPED_PREFIX_RE.fullmatch(candidate)
+    if wrapped_prefix is not None:
+        candidate = wrapped_prefix.group(1).strip()
+    else:
+        candidate = _REMOTE_PREFIX_RE.sub("", candidate, count=1).strip()
+        candidate = _REMOTE_WRAPPED_SUFFIX_RE.sub("", candidate).strip()
+        candidate = _REMOTE_SUFFIX_RE.sub("", candidate).strip()
+
+    if candidate.startswith("(") and candidate.endswith(")"):
+        candidate = candidate[1:-1].strip()
+
+    candidate = _ONLY_SUFFIX_RE.sub("", candidate).strip()
+    return resolve_country_name(candidate)
 
 
 @dataclass(frozen=True, slots=True)
